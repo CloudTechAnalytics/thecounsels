@@ -307,6 +307,57 @@ export type AgentRunRow = {
   created_at: string
 }
 
+export type WebchatSessionRow = {
+  id: string
+  token_hash: string
+  ip_hash: string | null
+  user_agent: string | null
+  first_page: string | null
+  last_page: string | null
+  referrer: string | null
+  status: 'open' | 'lead_captured' | 'handoff' | 'closed'
+  lead_id: string | null
+  message_count: number
+  created_at: string
+  last_message_at: string
+  closed_at: string | null
+  closed_by: string | null
+}
+
+export type WebchatMessageRow = {
+  id: string
+  session_id: string
+  role: 'visitor' | 'bot' | 'system'
+  body: string
+  meta: Json
+  created_at: string
+}
+
+export type DemoStatus = 'requested' | 'scheduled' | 'completed' | 'no_show' | 'cancelled'
+export type DemoBookingRow = {
+  id: string
+  lead_id: string
+  source: 'website_chat' | 'manual' | 'email' | 'whatsapp' | 'other'
+  preferred_time: string | null
+  scheduled_at: string | null
+  status: DemoStatus
+  presenter_id: string | null
+  notes: string | null
+  outcome: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type WebchatConfig = {
+  enabled: boolean
+  greeting: string
+  use_ai: boolean
+  notify_email: string | null
+  owner_id: string | null
+  allowed_origins: string[]
+}
+
 export type OutreachConfig = {
   auto_send_enabled: boolean
   from: string
@@ -319,6 +370,7 @@ export type GrowthSettingsRow = {
   scoring: ScoringConfig
   outreach: OutreachConfig
   ai: AiConfig
+  webchat: WebchatConfig
   updated_at: string
   updated_by: string | null
 }
@@ -377,7 +429,7 @@ export type GrowthSchema = {
   Tables: {
     settings: {
       Row: GrowthSettingsRow
-      Insert: Writable<GrowthSettingsRow, 'scoring' | 'outreach' | 'ai'>
+      Insert: Writable<GrowthSettingsRow, 'scoring' | 'outreach' | 'ai' | 'webchat'>
       Update: Partial<GrowthSettingsRow>
       Relationships: []
     }
@@ -450,6 +502,28 @@ export type GrowthSchema = {
       Insert: Writable<AgentRunRow, 'task' | 'provider' | 'status'>
       Update: Partial<AgentRunRow>
       Relationships: []
+    }
+    webchat_sessions: {
+      Row: WebchatSessionRow
+      Insert: Writable<WebchatSessionRow, 'token_hash'>
+      Update: Partial<WebchatSessionRow>
+      Relationships: [
+        { foreignKeyName: 'webchat_sessions_lead_id_fkey'; columns: ['lead_id']; isOneToOne: false; referencedRelation: 'leads'; referencedColumns: ['id'] },
+      ]
+    }
+    webchat_messages: {
+      Row: WebchatMessageRow
+      Insert: Writable<WebchatMessageRow, 'session_id' | 'role' | 'body'>
+      Update: Partial<WebchatMessageRow>
+      Relationships: []
+    }
+    demo_bookings: {
+      Row: DemoBookingRow
+      Insert: Writable<DemoBookingRow, 'lead_id'>
+      Update: Partial<DemoBookingRow>
+      Relationships: [
+        { foreignKeyName: 'demo_bookings_lead_id_fkey'; columns: ['lead_id']; isOneToOne: false; referencedRelation: 'leads'; referencedColumns: ['id'] },
+      ]
     }
     suppressions: {
       Row: GrowthSuppressionRow

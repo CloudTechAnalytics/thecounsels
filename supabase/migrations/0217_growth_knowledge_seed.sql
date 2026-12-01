@@ -41,7 +41,7 @@ Paying yearly costs the same as 10 months (two months free). Payment is by card 
 
 ('Free trial and how to start', 'onboarding', null, 'published',
  'Onboarding flow (plan-step.tsx, onboarding-page.tsx); 1-2-3 email', array['trial','free','sign up','start','register','card'],
-$t$Any firm can try The Counsel free for 30 days. No card is needed to start.
+$t$Free trial: any firm can try The Counsel free for 30 days. No card is needed to start.
 
 How to start: go to https://thecounsels.org, create an account, verify your email, then set up your firm (name, country) and choose the free trial or a paid plan. The firm's workspace is ready straight away, and you can add your colleagues.
 

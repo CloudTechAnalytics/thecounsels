@@ -125,6 +125,8 @@ import { FirmDetailPage } from '@/features/growth/pages/firm-detail-page'
 import { FollowupsPage } from '@/features/growth/pages/followups-page'
 import { GrowthSettingsPage } from '@/features/growth/pages/growth-settings-page'
 import { KnowledgeBasePage } from '@/features/growth/pages/knowledge-base-page'
+import { ConversationsPage } from '@/features/growth/pages/conversations-page'
+import { DemosPage } from '@/features/growth/pages/demos-page'
 import { AssistantPage as GrowthAssistantPage } from '@/features/growth/pages/assistant-page'
 
 const withPermission = (
@@ -280,6 +282,8 @@ export const router = createBrowserRouter([
                   { path: 'growth/settings', element: <GrowthSettingsPage /> },
                   { path: 'growth/assistant', element: <GrowthAssistantPage /> },
                   { path: 'growth/knowledge', element: <KnowledgeBasePage /> },
+                  { path: 'growth/conversations', element: <ConversationsPage /> },
+                  { path: 'growth/demos', element: <DemosPage /> },
                 ],
               },
             ],

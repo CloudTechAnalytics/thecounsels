@@ -18,6 +18,10 @@ import type {
   GrowthSuppressionRow,
   AgentRunRow,
   AiConfig,
+  DemoBookingRow,
+  WebchatConfig,
+  WebchatMessageRow,
+  WebchatSessionRow,
   ImportResult,
   KnowledgeDocumentRow,
   KnowledgeVersionRow,
@@ -438,6 +442,58 @@ export const growthService = {
     const { error, count } = await g().from('settings').update({ ai }, { count: 'exact' }).eq('id', true)
     if (error) throw error
     if (!count) throw new Error('Only a platform owner or administrator can change AI settings.')
+  },
+
+  // -- Website chat ----------------------------------------------------------
+  async listWebchats(): Promise<(WebchatSessionRow & { lead: { id: string; firm: { name: string } | null } | null })[]> {
+    const { data, error } = await g()
+      .from('webchat_sessions')
+      .select('*, lead:leads(id, firm:firms(name))')
+      .order('last_message_at', { ascending: false })
+      .limit(200)
+    if (error) throw error
+    return (data ?? []) as unknown as (WebchatSessionRow & { lead: { id: string; firm: { name: string } | null } | null })[]
+  },
+
+  async listWebchatMessages(sessionId: string): Promise<WebchatMessageRow[]> {
+    const { data, error } = await g().from('webchat_messages').select('*').eq('session_id', sessionId).order('created_at')
+    if (error) throw error
+    return (data ?? []) as WebchatMessageRow[]
+  },
+
+  async setWebchatStatus(id: string, status: WebchatSessionRow['status'], userId: string | null): Promise<void> {
+    const { error } = await g()
+      .from('webchat_sessions')
+      .update({ status, closed_at: status === 'closed' ? new Date().toISOString() : null, closed_by: status === 'closed' ? userId : null })
+      .eq('id', id)
+    if (error) throw error
+  },
+
+  async getWebchatConfig(): Promise<WebchatConfig> {
+    const { data, error } = await g().from('settings').select('webchat').single()
+    if (error) throw error
+    return (data as unknown as { webchat: WebchatConfig }).webchat
+  },
+
+  async saveWebchatConfig(webchat: WebchatConfig): Promise<void> {
+    const { error, count } = await g().from('settings').update({ webchat }, { count: 'exact' }).eq('id', true)
+    if (error) throw error
+    if (!count) throw new Error('Only a platform owner or administrator can change website chat settings.')
+  },
+
+  // -- Demo bookings ---------------------------------------------------------
+  async listDemos(leadId?: string): Promise<(DemoBookingRow & { lead: { id: string; firm: { name: string } | null } | null })[]> {
+    let q = g().from('demo_bookings').select('*, lead:leads(id, firm:firms(name))').order('created_at', { ascending: false }).limit(200)
+    if (leadId) q = q.eq('lead_id', leadId)
+    const { data, error } = await q
+    if (error) throw error
+    return (data ?? []) as unknown as (DemoBookingRow & { lead: { id: string; firm: { name: string } | null } | null })[]
+  },
+
+  async saveDemo(input: Partial<DemoBookingRow> & { lead_id: string }, id?: string): Promise<void> {
+    const payload = clean(input)
+    const { error } = id ? await g().from('demo_bookings').update(payload).eq('id', id) : await g().from('demo_bookings').insert(payload)
+    if (error) throw error
   },
 
   async getOutreach(): Promise<OutreachConfig> {

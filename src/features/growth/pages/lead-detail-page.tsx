@@ -20,6 +20,7 @@ import {
   useActivities,
   useContacts,
   useDeleteLead,
+  useDemos,
   useDoNotContact,
   useFollowups,
   useGrowthCanAdmin,
@@ -35,6 +36,8 @@ import { ALL_STAGES, CHANNEL_LABEL, INTEREST_LABEL, LOST_REASON_LABEL, PAIN_POIN
 import { ActivityComposer, ActivityTimeline } from '../components/activity-timeline'
 import { ContactFormDialog, FollowupFormDialog, LostReasonDialog } from '../components/record-dialogs'
 import { LeadAssistantCard } from '../components/assistant-ui'
+import { DEMO_STATUS, DemoDialog } from './demos-page'
+import type { DemoBookingRow } from '@/shared/types/growth.types'
 import { ChipsInput, Field, NONE, OwnerSelect, ScoreBreakdown, StageBadge } from '../components/growth-ui'
 import { SignupBadge } from './pipeline-page'
 import type { FollowupWithRefs } from '../types'
@@ -268,6 +271,9 @@ export function LeadDetailPage() {
   const [editingFollowup, setEditingFollowup] = React.useState<FollowupWithRefs | null>(null)
   const [contactOpen, setContactOpen] = React.useState(false)
   const [showDone, setShowDone] = React.useState(false)
+  const { data: demos = [] } = useDemos(id)
+  const [demoOpen, setDemoOpen] = React.useState(false)
+  const [editingDemo, setEditingDemo] = React.useState<DemoBookingRow | null>(null)
   const [draftPrefill, setDraftPrefill] = React.useState<{ title: string; email_subject: string; email_body: string } | null>(null)
 
   if (isLoading) return <div className="space-y-4"><Skeleton className="h-10 w-72" /><Skeleton className="h-96" /></div>
@@ -432,11 +438,35 @@ export function LeadDetailPage() {
             <CardContent><ScoreBreakdown score={lead.score} breakdown={lead.score_breakdown} /></CardContent>
           </Card>
 
+          <Card>
+            <CardHeader className="flex-row items-center justify-between pb-3">
+              <CardTitle className="text-base">Demos</CardTitle>
+              <Button size="sm" variant="outline" onClick={() => { setEditingDemo(null); setDemoOpen(true) }}><Plus className="h-4 w-4" /> Add</Button>
+            </CardHeader>
+            <CardContent>
+              {demos.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No demo yet.</p>
+              ) : (
+                <ul className="divide-y">
+                  {demos.map((d) => (
+                    <li key={d.id}>
+                      <button type="button" className="flex w-full items-center justify-between gap-2 py-2 text-left text-sm" onClick={() => { setEditingDemo(d); setDemoOpen(true) }}>
+                        <span>{d.scheduled_at ? format(new Date(d.scheduled_at), 'EEE d MMM, HH:mm') : d.preferred_time ? `Prefers: ${d.preferred_time}` : 'Time not set'}</span>
+                        <Badge variant={DEMO_STATUS[d.status].variant}>{DEMO_STATUS[d.status].label}</Badge>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
           <SignupLinkCard leadId={lead.id} organizationId={lead.organization_id} />
           <QualificationCard leadId={lead.id} />
         </div>
       </div>
 
+      <DemoDialog open={demoOpen} onOpenChange={setDemoOpen} demo={editingDemo} leadId={lead.id} />
       <LostReasonDialog open={losing} onOpenChange={setLosing} onConfirm={confirmLost} loading={update.isPending} />
       <FollowupFormDialog open={followupOpen} onOpenChange={setFollowupOpen} leadId={lead.id} contactId={lead.primary_contact_id} followup={editingFollowup} defaultEmail={contact?.email ?? lead.firm?.public_email ?? null} prefill={editingFollowup ? null : draftPrefill} />
       <ContactFormDialog

@@ -63,6 +63,9 @@ begin
   select count(*) into n from growth.search_knowledge('price', 5);
   if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL F searches knowledge; '; end if;
 
+  select (select count(*) from growth.webchat_sessions) + (select count(*) from growth.webchat_messages) + (select count(*) from growth.demo_bookings) into n;
+  if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL F reads chats/demos; '; end if;
+
   -- ── A: platform admin, full workflow ────────────────────────────────────
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
 
@@ -190,6 +193,21 @@ begin
     perform growth.claim_due_emails(5);
     fail := fail + 1; log := log || 'FAIL staff called claim_due_emails; ';
   exception when insufficient_privilege then pass := pass + 1; end;
+
+  -- website chat: the public-only functions are not callable by signed-in staff
+  begin
+    perform growth.capture_web_lead(null, '{"name":"x","email":"x@y.zz","consent":true}');
+    fail := fail + 1; log := log || 'FAIL staff called capture_web_lead; ';
+  exception when insufficient_privilege then pass := pass + 1; end;
+  begin
+    perform growth.search_knowledge_public('price', 3);
+    fail := fail + 1; log := log || 'FAIL staff called search_knowledge_public; ';
+  exception when insufficient_privilege then pass := pass + 1; end;
+  -- staff cannot write chat messages (only the Edge Function can)
+  begin
+    insert into growth.webchat_sessions (token_hash) values ('zz-test');
+    fail := fail + 1; log := log || 'FAIL staff created a chat; ';
+  exception when others then pass := pass + 1; end;
 
   -- settings: weights must total 100
   begin

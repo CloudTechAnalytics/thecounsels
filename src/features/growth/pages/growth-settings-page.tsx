@@ -6,12 +6,13 @@ import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { Input } from '@/shared/components/ui/input'
+import { Textarea } from '@/shared/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { toast } from '@/shared/components/ui/sonner'
 import { errorMessage } from '@/shared/lib/errors'
 import { cn } from '@/shared/lib/utils'
-import type { AiConfig, AiProvider, GrowthSizeBand, GrowthSuppressionKind, OutreachConfig, ScoreItem, ScoringConfig } from '@/shared/types/growth.types'
+import type { AiConfig, AiProvider, GrowthSizeBand, GrowthSuppressionKind, OutreachConfig, ScoreItem, ScoringConfig, WebchatConfig } from '@/shared/types/growth.types'
 import { AssistantStatusPill } from '../components/assistant-ui'
 import {
   useAddSuppression,
@@ -21,6 +22,8 @@ import {
   useSaveOutreach,
   useAiSettings,
   useSaveAi,
+  useWebchatConfig,
+  useSaveWebchatConfig,
   usePlatformPeople,
   useRemoveSuppression,
   useSaveScoring,
@@ -29,7 +32,7 @@ import {
   useUndoImport,
 } from '../hooks/use-growth'
 import { COUNTRY_CODES, SIZE_BANDS, SIZE_LABEL, countryName } from '../lib/constants'
-import { Field, personName } from '../components/growth-ui'
+import { ChipsInput, Field, personName } from '../components/growth-ui'
 
 const FACTORS: { key: ScoreItem['key']; label: string; help: string }[] = [
   { key: 'firm_fit', label: 'Target law firm fit', help: 'A law firm or chambers (60%) in a target country (40%).' },
@@ -286,6 +289,63 @@ function AiCard({ canAdmin }: { canAdmin: boolean }) {
   )
 }
 
+function WebchatCard({ canAdmin }: { canAdmin: boolean }) {
+  const { data } = useWebchatConfig()
+  const save = useSaveWebchatConfig()
+  const [c, setC] = React.useState<WebchatConfig | null>(null)
+  React.useEffect(() => { if (data) setC(data) }, [data])
+  if (!c) return <Skeleton className="h-48" />
+  const dirty = JSON.stringify(c) !== JSON.stringify(data)
+  const submit = async (next: WebchatConfig, msg: string) => {
+    try {
+      await save.mutateAsync(next)
+      setC(next)
+      toast.success(msg)
+    } catch (err) {
+      toast.error('Could not save', { description: errorMessage(err) })
+    }
+  }
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">Website chat</CardTitle>
+        <p className="text-xs text-muted-foreground">The chat button on thecounsels.org. It answers only from published product articles (never objection notes or templates), and visitors who leave their details with consent become leads.</p>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className={cn('flex items-center justify-between rounded-lg border p-3', c.enabled ? 'border-success/40 bg-success/5' : 'bg-muted/30')}>
+          <div>
+            <p className="text-sm font-medium">{c.enabled ? 'Chat is ON' : 'Chat is OFF'}</p>
+            <p className="text-xs text-muted-foreground">{c.enabled ? 'Visitors see the chat button.' : 'The chat button is hidden on the website.'}</p>
+          </div>
+          {canAdmin && (
+            <Button variant={c.enabled ? 'outline' : 'default'} loading={save.isPending} onClick={() => submit({ ...c, enabled: !c.enabled }, c.enabled ? 'Website chat switched off' : 'Website chat is live')}>
+              {c.enabled ? 'Switch off' : 'Turn on'}
+            </Button>
+          )}
+        </div>
+        <Field label="Greeting"><Textarea disabled={!canAdmin} rows={3} value={c.greeting} onChange={(e) => setC({ ...c, greeting: e.target.value })} /></Field>
+        <Field label="Email new chat leads to"><Input disabled={!canAdmin} value={c.notify_email ?? ''} onChange={(e) => setC({ ...c, notify_email: e.target.value.trim() || null })} /></Field>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" disabled={!canAdmin} className="mt-0.5 h-4 w-4 accent-[hsl(var(--primary))]" checked={c.use_ai} onChange={(e) => setC({ ...c, use_ai: e.target.checked })} />
+          <span>
+            <span className="font-medium">Use the AI engine for website answers</span>
+            <span className="block text-xs text-muted-foreground">Only when an AI engine is set up below. Same rules: product articles only, figures checked, rule-based fallback. Visitor questions are sent to the AI provider.</span>
+          </span>
+        </label>
+        <Field label="Websites allowed to use the chat" hint="Exact addresses, e.g. https://thecounsels.org">
+          <ChipsInput value={c.allowed_origins} onChange={(v) => setC({ ...c, allowed_origins: v })} />
+        </Field>
+        {canAdmin && dirty && (
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setC(data!)}>Discard</Button>
+            <Button loading={save.isPending} onClick={() => submit(c, 'Saved')}>Save</Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 function OutreachCard({ canAdmin }: { canAdmin: boolean }) {
   const { data } = useOutreach()
   const save = useSaveOutreach()
@@ -385,6 +445,7 @@ export function GrowthSettingsPage() {
       <div className="grid gap-6 xl:grid-cols-2">
         <ScoringCard canAdmin={canAdmin} />
         <div className="space-y-6">
+          <WebchatCard canAdmin={canAdmin} />
           <OutreachCard canAdmin={canAdmin} />
           <AiCard canAdmin={canAdmin} />
           <SuppressionCard canAdmin={canAdmin} />

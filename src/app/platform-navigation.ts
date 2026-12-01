@@ -20,11 +20,13 @@ import {
   SlidersHorizontal,
   BookOpen,
   Sparkles,
+  MessagesSquare,
+  Presentation,
   type LucideIcon,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { SupportNeedsReplyNavBadge } from '@/features/support/components/counsel-nav-badges'
-import { GrowthFollowupsNavBadge } from '@/features/growth/components/growth-nav-badge'
+import { GrowthFollowupsNavBadge, GrowthChatsNavBadge } from '@/features/growth/components/growth-nav-badge'
 
 export interface PlatformNavItem {
   label: string
@@ -61,6 +63,8 @@ export const PLATFORM_NAVIGATION: PlatformNavSection[] = [
       { label: 'Lead Pipeline', to: '/platform/growth/pipeline', icon: KanbanSquare },
       { label: 'Firms & Contacts', to: '/platform/growth/firms', icon: Contact },
       { label: 'Follow-ups', to: '/platform/growth/followups', icon: CalendarClock, badge: GrowthFollowupsNavBadge },
+      { label: 'Conversations', to: '/platform/growth/conversations', icon: MessagesSquare, badge: GrowthChatsNavBadge },
+      { label: 'Demo Bookings', to: '/platform/growth/demos', icon: Presentation },
       { label: 'AI Sales Assistant', to: '/platform/growth/assistant', icon: Sparkles },
       { label: 'Knowledge Base', to: '/platform/growth/knowledge', icon: BookOpen },
       { label: 'Growth Settings', to: '/platform/growth/settings', icon: SlidersHorizontal },

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { growthService } from '../services/growth.service'
-import type { AiConfig, GrowthFollowupRow, GrowthLeadRow, KnowledgeDocumentRow, OutreachConfig, ScoringConfig } from '@/shared/types/growth.types'
+import type { AiConfig, DemoBookingRow, GrowthFollowupRow, GrowthLeadRow, KnowledgeDocumentRow, OutreachConfig, ScoringConfig, WebchatConfig, WebchatSessionRow } from '@/shared/types/growth.types'
 import type { AssistantRequest, AssistantStatus } from '../services/growth.service'
 import type { ImportRow } from '../lib/csv'
 import type { LeadFormInput } from '../types'
@@ -30,6 +30,10 @@ export const growthKeys = {
   ai: ['growth', 'ai'] as const,
   assistantStatus: ['growth', 'assistant-status'] as const,
   agentRuns: ['growth', 'agent-runs'] as const,
+  webchats: ['growth', 'webchats'] as const,
+  webchatMessages: (id: string) => ['growth', 'webchat-messages', id] as const,
+  webchatConfig: ['growth', 'webchat-config'] as const,
+  demos: (leadId?: string) => ['growth', 'demos', leadId ?? 'all'] as const,
 }
 
 /** Every write can move counts on several screens — refresh the whole growth cache. */
@@ -207,6 +211,29 @@ export function useAskAssistant() {
   return useMutation({
     mutationFn: (req: AssistantRequest) => growthService.askAssistant(req),
     onSuccess: () => qc.invalidateQueries({ queryKey: growthKeys.agentRuns }),
+  })
+}
+export const useWebchats = () => useQuery({ queryKey: growthKeys.webchats, queryFn: growthService.listWebchats, refetchInterval: 60_000 })
+export const useWebchatMessages = (id: string | undefined) =>
+  useQuery({ queryKey: growthKeys.webchatMessages(id ?? ''), enabled: Boolean(id), queryFn: () => growthService.listWebchatMessages(id!) })
+export function useSetWebchatStatus() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ id, status, userId }: { id: string; status: WebchatSessionRow['status']; userId: string | null }) => growthService.setWebchatStatus(id, status, userId),
+    onSuccess: invalidate,
+  })
+}
+export const useWebchatConfig = () => useQuery({ queryKey: growthKeys.webchatConfig, queryFn: growthService.getWebchatConfig })
+export function useSaveWebchatConfig() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (c: WebchatConfig) => growthService.saveWebchatConfig(c), onSuccess: invalidate })
+}
+export const useDemos = (leadId?: string) => useQuery({ queryKey: growthKeys.demos(leadId), queryFn: () => growthService.listDemos(leadId) })
+export function useSaveDemo() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ input, id }: { input: Partial<DemoBookingRow> & { lead_id: string }; id?: string }) => growthService.saveDemo(input, id),
+    onSuccess: invalidate,
   })
 }
 export const useOutreach = () => useQuery({ queryKey: growthKeys.outreach, queryFn: growthService.getOutreach })

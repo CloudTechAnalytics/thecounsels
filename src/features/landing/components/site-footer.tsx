@@ -3,6 +3,7 @@ import { CounselMark } from '@/shared/components/counsel-mark'
 import { APP } from '@/shared/config/env'
 import { COUNTRIES } from '@/features/landing/lib/countries'
 import { TEMPLATES } from '@/features/landing/lib/templates'
+import { ChatWidget } from '@/features/growth/webchat/chat-widget'
 
 const CONTACT_EMAIL = 'cloudtechanalytics.consultant@gmail.com'
 
@@ -15,6 +16,7 @@ const CONTACT_EMAIL = 'cloudtechanalytics.consultant@gmail.com'
 export function SiteFooter() {
   const year = new Date().getFullYear()
   return (
+    <>
     <footer className="border-t border-border bg-background py-14 text-foreground">
       <div className="mx-auto max-w-5xl px-6">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
@@ -76,5 +78,7 @@ export function SiteFooter() {
         </div>
       </div>
     </footer>
+      <ChatWidget />
+    </>
   )
 }

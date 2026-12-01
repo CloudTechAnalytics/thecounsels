@@ -3,6 +3,30 @@ import { endOfDay } from 'date-fns'
 import { useAuth } from '@/features/auth/context/auth-provider'
 import { supabase } from '@/shared/lib/supabase'
 
+/** Platform sidebar "Conversations": website chats waiting for a reply. */
+export function GrowthChatsNavBadge() {
+  const { data: count } = useQuery({
+    queryKey: ['growth', 'nav-chats'],
+    refetchInterval: 2 * 60_000,
+    retry: false,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .schema('growth')
+        .from('webchat_sessions')
+        .select('id', { count: 'exact', head: true })
+        .in('status', ['handoff', 'lead_captured'])
+      if (error) throw error
+      return count ?? 0
+    },
+  })
+  if (!count) return null
+  return (
+    <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
+      {count > 99 ? '99+' : count}
+    </span>
+  )
+}
+
 /** Platform sidebar "Follow-ups": my pending follow-ups due today or overdue. */
 export function GrowthFollowupsNavBadge() {
   const { userId } = useAuth()

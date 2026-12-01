@@ -33,6 +33,7 @@ import { DayInChambers } from '@/features/landing/components/home/day-in-chamber
 import { FeaturesFan } from '@/features/landing/components/home/features-fan'
 import { CollectionsTrack } from '@/features/landing/components/home/collections-track'
 import { useTrackedPage } from '@/shared/lib/analytics'
+import { ChatWidget } from '@/features/growth/webchat/chat-widget'
 
 const CONTACT_EMAIL = 'cloudtechanalytics.consultant@gmail.com'
 const CONTACT_PHONE_DISPLAY = '+234 813 386 0143'
@@ -482,6 +483,7 @@ export function LandingPage() {
           </div>
         </div>
       </footer>
+      <ChatWidget />
     </div>
   )
 }
