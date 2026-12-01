@@ -17,7 +17,7 @@
 do $$
 declare
   a uuid; s uuid; f uuid;
-  v_lead uuid; v_lead2 uuid; v_firm uuid; v_contact uuid; v_fu uuid;
+  v_lead uuid; v_lead2 uuid; v_firm uuid; v_contact uuid; v_fu uuid; v_task uuid;
   n int; ok boolean; j jsonb; t text;
   log text := '';
   pass int := 0; fail int := 0;
@@ -63,7 +63,7 @@ begin
   select count(*) into n from growth.search_knowledge('price', 5);
   if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL F searches knowledge; '; end if;
 
-  select (select count(*) from growth.webchat_sessions) + (select count(*) from growth.webchat_messages) + (select count(*) from growth.demo_bookings) + (select count(*) from growth.campaigns) + (select count(*) from growth.campaign_members) + (select count(*) from growth.email_events) + (select count(*) from growth.call_list(10)) + (select count(*) from growth.leads_without_phone(10)) + (select count(*) from growth.sequences) + (select count(*) from growth.sequence_enrollments) into n;
+  select (select count(*) from growth.webchat_sessions) + (select count(*) from growth.webchat_messages) + (select count(*) from growth.demo_bookings) + (select count(*) from growth.campaigns) + (select count(*) from growth.campaign_members) + (select count(*) from growth.email_events) + (select count(*) from growth.call_list(10)) + (select count(*) from growth.leads_without_phone(10)) + (select count(*) from growth.sequences) + (select count(*) from growth.sequence_enrollments) + (select count(*) from growth.tasks) into n;
   if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL F reads chats/demos; '; end if;
 
   -- ── A: platform admin, full workflow ────────────────────────────────────
@@ -275,6 +275,17 @@ begin
     fail := fail + 1; log := log || 'FAIL weights not 100 accepted; ';
   exception when check_violation then pass := pass + 1; end;
 
+  -- team tasks: only platform users can be given tasks; done is stamped
+  begin
+    insert into growth.tasks (title, assignee_id, created_by) values ('ZZ task for a firm user', f, a);
+    fail := fail + 1; log := log || 'FAIL task given to a firm user; ';
+  exception when others then pass := pass + 1; end;
+  insert into growth.tasks (title, assignee_id, created_by, lead_id) values ('ZZ call this firm', s, a, v_lead) returning id into v_task;
+  update growth.tasks set status = 'done' where id = v_task;
+  select count(*) into n from growth.tasks where id = v_task and completed_at is not null and completed_by = a;
+  if n = 1 and exists (select 1 from growth.activities where lead_id = v_lead and meta->>'task_id' = v_task::text) then pass := pass + 1;
+  else fail := fail + 1; log := log || 'FAIL task done stamp / lead note; '; end if;
+
   -- ── S: support role — can work leads, cannot delete or change settings ──
   perform set_config('request.jwt.claims', json_build_object('sub', s, 'role', 'authenticated')::text, true);
   select count(*) into n from growth.leads where id = v_lead;
@@ -289,6 +300,9 @@ begin
     perform growth.clear_do_not_contact(v_contact);
     fail := fail + 1; log := log || 'FAIL S lifted DNC; ';
   exception when others then pass := pass + 1; end;
+  delete from growth.tasks where id = v_task;
+  get diagnostics n = row_count;
+  if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL non-creator deleted a task; '; end if;
   begin
     perform growth.approve_campaign(v_fu);
     fail := fail + 1; log := log || 'FAIL support approved a campaign; ';

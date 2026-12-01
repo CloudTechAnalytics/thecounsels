@@ -19,6 +19,8 @@ import type {
   AgentRunRow,
   AiConfig,
   AudienceRow,
+  TeamTaskCommentRow,
+  TeamTaskRow,
   GrowthReport,
   SequenceEnrollmentRow,
   SequenceRow,
@@ -678,6 +680,51 @@ export const growthService = {
     const { data, error } = await g().rpc('sync_signup_stages')
     if (error) throw error
     return Number(data ?? 0)
+  },
+
+  // -- Team tasks ------------------------------------------------------------
+  async listTasks(): Promise<(TeamTaskRow & { lead: { id: string; firm: { name: string } | null } | null })[]> {
+    const { data, error } = await g().from('tasks').select('*, lead:leads(id, firm:firms(name))').order('created_at', { ascending: false }).limit(500)
+    if (error) throw error
+    return (data ?? []) as unknown as (TeamTaskRow & { lead: { id: string; firm: { name: string } | null } | null })[]
+  },
+
+  async saveTask(input: Partial<TeamTaskRow> & { title: string; assignee_id: string }, id?: string): Promise<string> {
+    const payload = clean(input)
+    if (id) {
+      const { error } = await g().from('tasks').update(payload).eq('id', id)
+      if (error) throw error
+      return id
+    }
+    const { data, error } = await g().from('tasks').insert(payload).select('id').single()
+    if (error) throw error
+    return data.id
+  },
+
+  async deleteTask(id: string): Promise<void> {
+    const { error, count } = await g().from('tasks').delete({ count: 'exact' }).eq('id', id)
+    if (error) throw error
+    if (!count) throw new Error('Only the person who gave the task, or an administrator, can delete it.')
+  },
+
+  async listTaskComments(taskId: string): Promise<TeamTaskCommentRow[]> {
+    const { data, error } = await g().from('task_comments').select('*').eq('task_id', taskId).order('created_at')
+    if (error) throw error
+    return (data ?? []) as TeamTaskCommentRow[]
+  },
+
+  async addTaskComment(taskId: string, body: string, authorId: string): Promise<void> {
+    const { error } = await g().from('task_comments').insert({ task_id: taskId, body: body.trim(), author_id: authorId })
+    if (error) throw error
+  },
+
+  /** Email the other person. Never fails the action that triggered it. */
+  async notifyTask(taskId: string, event: 'assigned' | 'done' | 'comment', comment?: string): Promise<void> {
+    try {
+      await supabase.functions.invoke('platform-task-notify', { body: { task_id: taskId, event, comment } })
+    } catch {
+      /* the task itself is saved; a missed email is not worth an error */
+    }
   },
 
   // -- Calls -----------------------------------------------------------------

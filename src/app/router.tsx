@@ -130,6 +130,7 @@ import { DemosPage } from '@/features/growth/pages/demos-page'
 import { CampaignsPage } from '@/features/growth/pages/campaigns-page'
 import { CallsPage } from '@/features/growth/pages/calls-page'
 import { SequencesPage } from '@/features/growth/pages/sequences-page'
+import { TeamTasksPage } from '@/features/growth/pages/team-tasks-page'
 import { ReportsPage as GrowthReportsPage } from '@/features/growth/pages/reports-page'
 import { CampaignPage } from '@/features/growth/pages/campaign-page'
 import { UnsubscribePage } from '@/features/growth/pages/unsubscribe-page'
@@ -292,6 +293,7 @@ export const router = createBrowserRouter([
                   { path: 'growth/knowledge', element: <KnowledgeBasePage /> },
                   { path: 'growth/conversations', element: <ConversationsPage /> },
                   { path: 'growth/demos', element: <DemosPage /> },
+                  { path: 'tasks', element: <TeamTasksPage /> },
                   { path: 'growth/calls', element: <CallsPage /> },
                   { path: 'growth/sequences', element: <SequencesPage /> },
                   { path: 'growth/reports', element: <GrowthReportsPage /> },

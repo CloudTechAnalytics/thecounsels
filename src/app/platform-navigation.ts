@@ -26,11 +26,12 @@ import {
   PhoneCall,
   ListOrdered,
   FileBarChart,
+  ClipboardList,
   type LucideIcon,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { SupportNeedsReplyNavBadge } from '@/features/support/components/counsel-nav-badges'
-import { GrowthFollowupsNavBadge, GrowthChatsNavBadge } from '@/features/growth/components/growth-nav-badge'
+import { GrowthFollowupsNavBadge, GrowthChatsNavBadge, TeamTasksNavBadge } from '@/features/growth/components/growth-nav-badge'
 
 export interface PlatformNavItem {
   label: string
@@ -89,6 +90,7 @@ export const PLATFORM_NAVIGATION: PlatformNavSection[] = [
   {
     heading: 'Operations',
     items: [
+      { label: 'Tasks', to: '/platform/tasks', icon: ClipboardList, badge: TeamTasksNavBadge },
       { label: 'Support & Messages', to: '/platform/tickets', icon: LifeBuoy, badge: SupportNeedsReplyNavBadge },
       { label: 'Audit Logs', to: '/platform/audit', icon: ScrollText },
       { label: 'Error Logs', to: '/platform/errors', icon: Bug },

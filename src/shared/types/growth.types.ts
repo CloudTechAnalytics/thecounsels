@@ -474,6 +474,24 @@ export type GrowthReport = {
   stale: number
   uncalled_unreplied: number
 }
+export type TeamTaskStatus = 'todo' | 'in_progress' | 'done' | 'cancelled'
+export type TeamTaskRow = {
+  id: string
+  title: string
+  description: string | null
+  status: TeamTaskStatus
+  priority: GrowthPriority
+  assignee_id: string
+  created_by: string | null
+  due_at: string | null
+  lead_id: string | null
+  organization_id: string | null
+  completed_at: string | null
+  completed_by: string | null
+  created_at: string
+  updated_at: string
+}
+export type TeamTaskCommentRow = { id: string; task_id: string; author_id: string | null; body: string; created_at: string }
 export type WhatsappConfig = { business_number: string; cloud_api_ready: boolean }
 
 export type OutreachConfig = {
@@ -684,6 +702,20 @@ export type GrowthSchema = {
         { foreignKeyName: 'sequence_enrollments_lead_id_fkey'; columns: ['lead_id']; isOneToOne: false; referencedRelation: 'leads'; referencedColumns: ['id'] },
         { foreignKeyName: 'sequence_enrollments_sequence_id_fkey'; columns: ['sequence_id']; isOneToOne: false; referencedRelation: 'sequences'; referencedColumns: ['id'] },
       ]
+    }
+    tasks: {
+      Row: TeamTaskRow
+      Insert: Writable<TeamTaskRow, 'title' | 'assignee_id'>
+      Update: Partial<TeamTaskRow>
+      Relationships: [
+        { foreignKeyName: 'tasks_lead_id_fkey'; columns: ['lead_id']; isOneToOne: false; referencedRelation: 'leads'; referencedColumns: ['id'] },
+      ]
+    }
+    task_comments: {
+      Row: TeamTaskCommentRow
+      Insert: Writable<TeamTaskCommentRow, 'task_id' | 'body'>
+      Update: Partial<TeamTaskCommentRow>
+      Relationships: []
     }
     suppressions: {
       Row: GrowthSuppressionRow

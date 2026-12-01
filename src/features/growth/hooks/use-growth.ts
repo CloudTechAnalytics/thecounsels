@@ -43,6 +43,8 @@ export const growthKeys = {
   emailEvents: ['growth', 'email-events'] as const,
   whatsapp: ['growth', 'whatsapp'] as const,
   calls: ['growth', 'calls'] as const,
+  tasks: ['growth', 'tasks'] as const,
+  taskComments: (id: string) => ['growth', 'task-comments', id] as const,
   sequences: ['growth', 'sequences'] as const,
   sequenceSteps: (id: string) => ['growth', 'sequence-steps', id] as const,
   enrollments: (f: unknown) => ['growth', 'enrollments', f] as const,
@@ -322,6 +324,27 @@ export const useReport = (from: Date, to: Date) =>
 export function useSyncSignups() {
   const invalidate = useInvalidateGrowth()
   return useMutation({ mutationFn: growthService.syncSignupStages, onSuccess: invalidate })
+}
+export const useTeamTasks = () => useQuery({ queryKey: growthKeys.tasks, queryFn: growthService.listTasks })
+export const useTaskComments = (id: string | undefined) =>
+  useQuery({ queryKey: growthKeys.taskComments(id ?? ''), enabled: Boolean(id), queryFn: () => growthService.listTaskComments(id!) })
+export function useSaveTask() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ input, id }: { input: Parameters<typeof growthService.saveTask>[0]; id?: string }) => growthService.saveTask(input, id),
+    onSuccess: invalidate,
+  })
+}
+export function useDeleteTask() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (id: string) => growthService.deleteTask(id), onSuccess: invalidate })
+}
+export function useAddTaskComment() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ taskId, body, authorId }: { taskId: string; body: string; authorId: string }) => growthService.addTaskComment(taskId, body, authorId),
+    onSuccess: invalidate,
+  })
 }
 export const useCallList = () => useQuery({ queryKey: growthKeys.calls, queryFn: growthService.callList })
 export const useLeadsWithoutPhone = () => useQuery({ queryKey: growthKeys.noPhone, queryFn: growthService.leadsWithoutPhone })
