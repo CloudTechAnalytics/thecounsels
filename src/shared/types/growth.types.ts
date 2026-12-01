@@ -428,6 +428,52 @@ export type CallListRow = {
   last_email_at: string | null
 }
 export type NoPhoneRow = { lead_id: string; firm_id: string; firm_name: string; city: string | null; website: string | null; stage: GrowthStage; score: number; contact_name: string | null }
+export type SequenceRow = {
+  id: string
+  name: string
+  description: string | null
+  active: boolean
+  stop_on_reply: boolean
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+export type SequenceStepRow = {
+  id: string
+  sequence_id: string
+  position: number
+  day_offset: number
+  channel: 'email' | 'phone' | 'whatsapp' | 'linkedin' | 'other'
+  title: string
+  auto_send: boolean
+  email_subject: string | null
+  email_body: string | null
+}
+export type SequenceEnrollmentRow = {
+  id: string
+  sequence_id: string
+  lead_id: string
+  status: 'active' | 'completed' | 'stopped'
+  stop_reason: string | null
+  enrolled_by: string | null
+  enrolled_at: string
+  ended_at: string | null
+}
+export type GrowthReport = {
+  channels: { source: GrowthSource; leads: number; touched: number; replied: number; demo: number; trial: number; customer: number }[]
+  calls: { total: number; by_outcome: Record<string, number> }
+  emails_sent: number
+  emails_logged: number
+  replies: number
+  followups: { done: number; done_on_time: number; skipped: number; overdue_now: number }
+  campaigns: { id: string; name: string; status: CampaignStatus; launched_at: string | null; recipients: number; sent: number; bounced: number; replied: number }[]
+  sequences: { id: string; name: string; active: boolean; enrolled: number; running: number; replied: number }[]
+  signups: { linked: number; trialing: number; paying: number; expired: number }
+  trials_ending: { lead_id: string; firm: string; ends: string }[]
+  stage_days: Partial<Record<GrowthStage, number>>
+  stale: number
+  uncalled_unreplied: number
+}
 export type WhatsappConfig = { business_number: string; cloud_api_ready: boolean }
 
 export type OutreachConfig = {
@@ -618,6 +664,27 @@ export type GrowthSchema = {
       Update: Partial<{ type: string }>
       Relationships: []
     }
+    sequences: {
+      Row: SequenceRow
+      Insert: Writable<SequenceRow, 'name'>
+      Update: Partial<SequenceRow>
+      Relationships: []
+    }
+    sequence_steps: {
+      Row: SequenceStepRow
+      Insert: Writable<SequenceStepRow, 'sequence_id' | 'position' | 'channel' | 'title'>
+      Update: Partial<SequenceStepRow>
+      Relationships: []
+    }
+    sequence_enrollments: {
+      Row: SequenceEnrollmentRow
+      Insert: Writable<SequenceEnrollmentRow, 'sequence_id' | 'lead_id'>
+      Update: Partial<SequenceEnrollmentRow>
+      Relationships: [
+        { foreignKeyName: 'sequence_enrollments_lead_id_fkey'; columns: ['lead_id']; isOneToOne: false; referencedRelation: 'leads'; referencedColumns: ['id'] },
+        { foreignKeyName: 'sequence_enrollments_sequence_id_fkey'; columns: ['sequence_id']; isOneToOne: false; referencedRelation: 'sequences'; referencedColumns: ['id'] },
+      ]
+    }
     suppressions: {
       Row: GrowthSuppressionRow
       Insert: Writable<GrowthSuppressionRow, 'kind' | 'value'>
@@ -644,6 +711,10 @@ export type GrowthSchema = {
     cancel_campaign: { Args: { p_campaign: string }; Returns: number }
     call_list: { Args: { p_limit?: number }; Returns: CallListRow[] }
     leads_without_phone: { Args: { p_limit?: number }; Returns: NoPhoneRow[] }
+    enroll_in_sequence: { Args: { p_sequence: string; p_leads: string[]; p_start?: string | null }; Returns: Json }
+    stop_enrollment: { Args: { p_enrollment: string }; Returns: undefined }
+    sync_signup_stages: { Args: Record<string, never>; Returns: number }
+    report: { Args: { p_from: string; p_to: string }; Returns: Json }
     log_call: { Args: { p_lead: string; p_outcome: string; p_notes?: string | null; p_callback_at?: string | null }; Returns: Json }
     search_knowledge: {
       Args: { p_query: string; p_limit?: number; p_category?: string | null }

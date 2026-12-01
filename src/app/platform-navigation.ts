@@ -24,6 +24,8 @@ import {
   Presentation,
   Megaphone,
   PhoneCall,
+  ListOrdered,
+  FileBarChart,
   type LucideIcon,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
@@ -66,11 +68,13 @@ export const PLATFORM_NAVIGATION: PlatformNavSection[] = [
       { label: 'Firms & Contacts', to: '/platform/growth/firms', icon: Contact },
       { label: 'Follow-ups', to: '/platform/growth/followups', icon: CalendarClock, badge: GrowthFollowupsNavBadge },
       { label: 'Calls', to: '/platform/growth/calls', icon: PhoneCall },
+      { label: 'Sequences', to: '/platform/growth/sequences', icon: ListOrdered },
       { label: 'Campaigns', to: '/platform/growth/campaigns', icon: Megaphone },
       { label: 'Conversations', to: '/platform/growth/conversations', icon: MessagesSquare, badge: GrowthChatsNavBadge },
       { label: 'Demo Bookings', to: '/platform/growth/demos', icon: Presentation },
       { label: 'AI Sales Assistant', to: '/platform/growth/assistant', icon: Sparkles },
       { label: 'Knowledge Base', to: '/platform/growth/knowledge', icon: BookOpen },
+      { label: 'Growth Reports', to: '/platform/growth/reports', icon: FileBarChart },
       { label: 'Growth Settings', to: '/platform/growth/settings', icon: SlidersHorizontal },
     ],
   },

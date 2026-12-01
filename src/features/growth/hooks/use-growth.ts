@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { growthService } from '../services/growth.service'
-import type { CallOutcome, CampaignFilters, CampaignRow, WhatsappConfig } from '@/shared/types/growth.types'
+import type { CallOutcome, CampaignFilters, CampaignRow, SequenceRow, SequenceStepRow, WhatsappConfig } from '@/shared/types/growth.types'
 import type { AiConfig, DemoBookingRow, GrowthFollowupRow, GrowthLeadRow, KnowledgeDocumentRow, OutreachConfig, ScoringConfig, WebchatConfig, WebchatSessionRow } from '@/shared/types/growth.types'
 import type { AssistantRequest, AssistantStatus } from '../services/growth.service'
 import type { ImportRow } from '../lib/csv'
@@ -43,6 +43,10 @@ export const growthKeys = {
   emailEvents: ['growth', 'email-events'] as const,
   whatsapp: ['growth', 'whatsapp'] as const,
   calls: ['growth', 'calls'] as const,
+  sequences: ['growth', 'sequences'] as const,
+  sequenceSteps: (id: string) => ['growth', 'sequence-steps', id] as const,
+  enrollments: (f: unknown) => ['growth', 'enrollments', f] as const,
+  report: (p: unknown) => ['growth', 'report', p] as const,
   noPhone: ['growth', 'no-phone'] as const,
 }
 
@@ -279,6 +283,41 @@ export const useWhatsapp = () => useQuery({ queryKey: growthKeys.whatsapp, query
 export function useSaveWhatsapp() {
   const invalidate = useInvalidateGrowth()
   return useMutation({ mutationFn: (w: WhatsappConfig) => growthService.saveWhatsapp(w), onSuccess: invalidate })
+}
+export const useSequences = () => useQuery({ queryKey: growthKeys.sequences, queryFn: growthService.listSequences })
+export const useSequenceSteps = (id: string | undefined) =>
+  useQuery({ queryKey: growthKeys.sequenceSteps(id ?? ''), enabled: Boolean(id), queryFn: () => growthService.listSequenceSteps(id!) })
+export const useEnrollments = (f: { sequenceId?: string; leadId?: string }) =>
+  useQuery({ queryKey: growthKeys.enrollments(f), enabled: Boolean(f.sequenceId || f.leadId), queryFn: () => growthService.listEnrollments(f) })
+export function useSaveSequence() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ seq, steps, id }: { seq: Partial<SequenceRow> & { name: string }; steps: Omit<SequenceStepRow, 'id' | 'sequence_id'>[]; id?: string }) =>
+      growthService.saveSequence(seq, steps, id),
+    onSuccess: invalidate,
+  })
+}
+export function useSetSequenceActive() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: ({ id, active }: { id: string; active: boolean }) => growthService.setSequenceActive(id, active), onSuccess: invalidate })
+}
+export function useDeleteSequence() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (id: string) => growthService.deleteSequence(id), onSuccess: invalidate })
+}
+export function useEnroll() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: ({ sequenceId, leadIds }: { sequenceId: string; leadIds: string[] }) => growthService.enroll(sequenceId, leadIds), onSuccess: invalidate })
+}
+export function useStopEnrollment() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (id: string) => growthService.stopEnrollment(id), onSuccess: invalidate })
+}
+export const useReport = (from: Date, to: Date) =>
+  useQuery({ queryKey: growthKeys.report({ f: from.toISOString().slice(0, 13), t: to.toISOString().slice(0, 13) }), queryFn: () => growthService.report(from, to) })
+export function useSyncSignups() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: growthService.syncSignupStages, onSuccess: invalidate })
 }
 export const useCallList = () => useQuery({ queryKey: growthKeys.calls, queryFn: growthService.callList })
 export const useLeadsWithoutPhone = () => useQuery({ queryKey: growthKeys.noPhone, queryFn: growthService.leadsWithoutPhone })

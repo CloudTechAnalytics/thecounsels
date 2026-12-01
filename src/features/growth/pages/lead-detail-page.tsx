@@ -36,6 +36,7 @@ import { ALL_STAGES, CHANNEL_LABEL, INTEREST_LABEL, LOST_REASON_LABEL, PAIN_POIN
 import { ActivityComposer, ActivityTimeline } from '../components/activity-timeline'
 import { ContactFormDialog, FollowupFormDialog, LostReasonDialog } from '../components/record-dialogs'
 import { LeadAssistantCard } from '../components/assistant-ui'
+import { LeadSequenceCard } from '../components/lead-sequence-card'
 import { OutreachDialog, type OutreachChannel } from '../components/outreach-dialog'
 import { LogCallDialog, telHref } from '../components/log-call-dialog'
 import { DEMO_STATUS, DemoDialog } from './demos-page'
@@ -471,6 +472,8 @@ export function LeadDetailPage() {
               )}
             </CardContent>
           </Card>
+
+          <LeadSequenceCard leadId={lead.id} closed={lead.stage === 'customer' || lead.stage === 'lost' || lead.stage === 'disqualified' || suppressed} />
 
           <SignupLinkCard leadId={lead.id} organizationId={lead.organization_id} />
           <QualificationCard leadId={lead.id} />

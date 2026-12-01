@@ -63,7 +63,7 @@ begin
   select count(*) into n from growth.search_knowledge('price', 5);
   if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL F searches knowledge; '; end if;
 
-  select (select count(*) from growth.webchat_sessions) + (select count(*) from growth.webchat_messages) + (select count(*) from growth.demo_bookings) + (select count(*) from growth.campaigns) + (select count(*) from growth.campaign_members) + (select count(*) from growth.email_events) + (select count(*) from growth.call_list(10)) + (select count(*) from growth.leads_without_phone(10)) into n;
+  select (select count(*) from growth.webchat_sessions) + (select count(*) from growth.webchat_messages) + (select count(*) from growth.demo_bookings) + (select count(*) from growth.campaigns) + (select count(*) from growth.campaign_members) + (select count(*) from growth.email_events) + (select count(*) from growth.call_list(10)) + (select count(*) from growth.leads_without_phone(10)) + (select count(*) from growth.sequences) + (select count(*) from growth.sequence_enrollments) into n;
   if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL F reads chats/demos; '; end if;
 
   -- ── A: platform admin, full workflow ────────────────────────────────────
@@ -229,6 +229,24 @@ begin
   select count(*) into n from growth.call_list(500) where lead_id = v_lead2;
   if n = 0 and exists (select 1 from growth.suppressions where kind = 'phone' and value = '+2348000000001') then pass := pass + 1;
   else fail := fail + 1; log := log || 'FAIL do_not_call; '; end if;
+
+  -- sequences: enrol creates steps; a reply stops it; closing a lead stops it
+  insert into growth.sequences (name, active) values ('ZZ seq test', true) returning id into v_fu;
+  insert into growth.sequence_steps (sequence_id, position, day_offset, channel, title) values (v_fu, 1, 0, 'phone', 'Call'), (v_fu, 2, 3, 'email', 'Email');
+  v_lead2 := growth.create_lead('{"name":"ZZ Seq Test Chambers","country":"NG","public_phone":"+2348000000002"}', '{"full_name":"Seq Person"}', '{"stage":"contacted"}');
+  j := growth.enroll_in_sequence(v_fu, array[v_lead2]);
+  select count(*) into n from growth.followups where lead_id = v_lead2 and enrollment_id is not null and status = 'pending';
+  if (j->>'enrolled')::int = 1 and n = 2 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL enrol ' || j::text || ' steps=' || n || '; '; end if;
+  j := growth.enroll_in_sequence(v_fu, array[v_lead2]);
+  if (j->>'enrolled')::int = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL double enrol; '; end if;
+  insert into growth.activities (lead_id, type, direction, body) values (v_lead2, 'email', 'inbound', 'They replied');
+  select count(*) into n from growth.followups where lead_id = v_lead2 and enrollment_id is not null and status = 'pending';
+  if n = 0 and exists (select 1 from growth.sequence_enrollments where lead_id = v_lead2 and status = 'stopped' and stop_reason = 'they replied') then pass := pass + 1;
+  else fail := fail + 1; log := log || 'FAIL reply did not stop sequence; '; end if;
+  j := growth.report(now() - interval '30 days', now() + interval '1 minute');
+  if j ? 'channels' and j ? 'signups' then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL report; '; end if;
+  perform growth.sync_signup_stages();
+  pass := pass + 1;
 
   -- campaigns: approval gate, frozen once approved, privileged webhook functions
   insert into growth.campaigns (name, email_subject, email_body, filters)

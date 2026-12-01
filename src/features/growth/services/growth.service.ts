@@ -19,6 +19,10 @@ import type {
   AgentRunRow,
   AiConfig,
   AudienceRow,
+  GrowthReport,
+  SequenceEnrollmentRow,
+  SequenceRow,
+  SequenceStepRow,
   CallListRow,
   CallOutcome,
   NoPhoneRow,
@@ -581,6 +585,93 @@ export const growthService = {
     const { error, count } = await g().from('settings').update({ whatsapp }, { count: 'exact' }).eq('id', true)
     if (error) throw error
     if (!count) throw new Error('Only a platform owner or administrator can change this.')
+  },
+
+  // -- Sequences -------------------------------------------------------------
+  async listSequences(): Promise<SequenceRow[]> {
+    const { data, error } = await g().from('sequences').select('*').order('created_at')
+    if (error) throw error
+    return (data ?? []) as SequenceRow[]
+  },
+
+  async listSequenceSteps(sequenceId: string): Promise<SequenceStepRow[]> {
+    const { data, error } = await g().from('sequence_steps').select('*').eq('sequence_id', sequenceId).order('position')
+    if (error) throw error
+    return (data ?? []) as SequenceStepRow[]
+  },
+
+  async saveSequence(seq: Partial<SequenceRow> & { name: string }, steps: Omit<SequenceStepRow, 'id' | 'sequence_id'>[], id?: string): Promise<string> {
+    let sid = id
+    if (sid) {
+      const { error } = await g().from('sequences').update(clean({ name: seq.name, description: seq.description, active: seq.active, stop_on_reply: seq.stop_on_reply })).eq('id', sid)
+      if (error) throw error
+    } else {
+      const { data, error } = await g().from('sequences').insert(clean({ name: seq.name, description: seq.description, active: false, stop_on_reply: seq.stop_on_reply ?? true })).select('id').single()
+      if (error) throw error
+      sid = data.id
+    }
+    // Replace the steps (follow-ups already created keep their own copy).
+    const { error: delErr } = await g().from('sequence_steps').delete().eq('sequence_id', sid!)
+    if (delErr) throw delErr
+    if (steps.length) {
+      const { error } = await g().from('sequence_steps').insert(
+        steps.map((s, i) => ({
+          sequence_id: sid!,
+          position: i + 1,
+          day_offset: s.day_offset,
+          channel: s.channel,
+          title: s.title.trim(),
+          auto_send: s.channel === 'email' && s.auto_send,
+          email_subject: s.channel === 'email' ? s.email_subject?.trim() || null : null,
+          email_body: s.channel === 'email' ? s.email_body?.trim() || null : null,
+        })),
+      )
+      if (error) throw error
+    }
+    return sid!
+  },
+
+  async setSequenceActive(id: string, active: boolean): Promise<void> {
+    const { error } = await g().from('sequences').update({ active }).eq('id', id)
+    if (error) throw error
+  },
+
+  async deleteSequence(id: string): Promise<void> {
+    const { error } = await g().from('sequences').delete().eq('id', id)
+    if (error) throw error
+  },
+
+  async listEnrollments(filter: { sequenceId?: string; leadId?: string }): Promise<(SequenceEnrollmentRow & { lead: { id: string; firm: { name: string } | null } | null; sequence: { name: string } | null })[]> {
+    let q = g().from('sequence_enrollments').select('*, lead:leads(id, firm:firms(name)), sequence:sequences(name)').order('enrolled_at', { ascending: false }).limit(500)
+    if (filter.sequenceId) q = q.eq('sequence_id', filter.sequenceId)
+    if (filter.leadId) q = q.eq('lead_id', filter.leadId)
+    const { data, error } = await q
+    if (error) throw error
+    return (data ?? []) as unknown as (SequenceEnrollmentRow & { lead: { id: string; firm: { name: string } | null } | null; sequence: { name: string } | null })[]
+  },
+
+  async enroll(sequenceId: string, leadIds: string[]): Promise<{ enrolled: number; skipped: { firm: string; reason: string }[] }> {
+    const { data, error } = await g().rpc('enroll_in_sequence', { p_sequence: sequenceId, p_leads: leadIds })
+    if (error) throw error
+    return data as unknown as { enrolled: number; skipped: { firm: string; reason: string }[] }
+  },
+
+  async stopEnrollment(id: string): Promise<void> {
+    const { error } = await g().rpc('stop_enrollment', { p_enrollment: id })
+    if (error) throw error
+  },
+
+  // -- Reports ---------------------------------------------------------------
+  async report(from: Date, to: Date): Promise<GrowthReport> {
+    const { data, error } = await g().rpc('report', { p_from: from.toISOString(), p_to: to.toISOString() })
+    if (error) throw error
+    return data as unknown as GrowthReport
+  },
+
+  async syncSignupStages(): Promise<number> {
+    const { data, error } = await g().rpc('sync_signup_stages')
+    if (error) throw error
+    return Number(data ?? 0)
   },
 
   // -- Calls -----------------------------------------------------------------

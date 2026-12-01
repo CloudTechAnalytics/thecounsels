@@ -129,6 +129,8 @@ import { ConversationsPage } from '@/features/growth/pages/conversations-page'
 import { DemosPage } from '@/features/growth/pages/demos-page'
 import { CampaignsPage } from '@/features/growth/pages/campaigns-page'
 import { CallsPage } from '@/features/growth/pages/calls-page'
+import { SequencesPage } from '@/features/growth/pages/sequences-page'
+import { ReportsPage as GrowthReportsPage } from '@/features/growth/pages/reports-page'
 import { CampaignPage } from '@/features/growth/pages/campaign-page'
 import { UnsubscribePage } from '@/features/growth/pages/unsubscribe-page'
 import { AssistantPage as GrowthAssistantPage } from '@/features/growth/pages/assistant-page'
@@ -291,6 +293,8 @@ export const router = createBrowserRouter([
                   { path: 'growth/conversations', element: <ConversationsPage /> },
                   { path: 'growth/demos', element: <DemosPage /> },
                   { path: 'growth/calls', element: <CallsPage /> },
+                  { path: 'growth/sequences', element: <SequencesPage /> },
+                  { path: 'growth/reports', element: <GrowthReportsPage /> },
                   { path: 'growth/campaigns', element: <CampaignsPage /> },
                   { path: 'growth/campaigns/:id', element: <CampaignPage /> },
                 ],
