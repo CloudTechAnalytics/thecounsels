@@ -37,6 +37,7 @@ import { ActivityComposer, ActivityTimeline } from '../components/activity-timel
 import { ContactFormDialog, FollowupFormDialog, LostReasonDialog } from '../components/record-dialogs'
 import { LeadAssistantCard } from '../components/assistant-ui'
 import { OutreachDialog, type OutreachChannel } from '../components/outreach-dialog'
+import { LogCallDialog, telHref } from '../components/log-call-dialog'
 import { DEMO_STATUS, DemoDialog } from './demos-page'
 import type { DemoBookingRow } from '@/shared/types/growth.types'
 import { ChipsInput, Field, NONE, OwnerSelect, ScoreBreakdown, StageBadge } from '../components/growth-ui'
@@ -276,6 +277,7 @@ export function LeadDetailPage() {
   const [demoOpen, setDemoOpen] = React.useState(false)
   const [editingDemo, setEditingDemo] = React.useState<DemoBookingRow | null>(null)
   const [outreach, setOutreach] = React.useState<OutreachChannel | null>(null)
+  const [callOpen, setCallOpen] = React.useState(false)
   const [draftPrefill, setDraftPrefill] = React.useState<{ title: string; email_subject: string; email_body: string } | null>(null)
 
   if (isLoading) return <div className="space-y-4"><Skeleton className="h-10 w-72" /><Skeleton className="h-96" /></div>
@@ -402,10 +404,11 @@ export function LeadDetailPage() {
                   )}
                   {(contact.email || contact.phone) && <ul className="space-y-1.5">
                     {contact.email && <li className="flex items-center gap-2"><Mail className="h-4 w-4 text-muted-foreground" /><span className="truncate">{contact.email}</span>{contact.email_verified && <Badge variant="success">verified</Badge>}</li>}
-                    {contact.phone && <li className="flex items-center gap-2"><Phone className="h-4 w-4 text-muted-foreground" />{contact.phone}{contact.phone_verified && <Badge variant="success">verified</Badge>}</li>}
+                    {contact.phone && <li className="flex items-center gap-2"><Phone className="h-4 w-4 text-muted-foreground" /><a className="hover:text-primary hover:underline" href={telHref(contact.phone)}>{contact.phone}</a>{contact.phone_verified && <Badge variant="success">verified</Badge>}</li>}
                   </ul>}
                   {!suppressed && (
                     <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="outline" onClick={() => setCallOpen(true)}><Phone className="h-4 w-4" /> Log call</Button>
                       <Button size="sm" variant="outline" onClick={() => setOutreach('whatsapp')}><MessageCircle className="h-4 w-4" /> WhatsApp</Button>
                       <Button size="sm" variant="outline" onClick={() => setOutreach('linkedin')}><Linkedin className="h-4 w-4" /> LinkedIn</Button>
                     </div>
@@ -484,6 +487,7 @@ export function LeadDetailPage() {
           contact={contact ? { id: contact.id, full_name: contact.full_name, phone: contact.phone, linkedin_url: contact.linkedin_url } : null}
         />
       )}
+      <LogCallDialog open={callOpen} onOpenChange={setCallOpen} leadId={lead.id} firmName={lead.firm?.name ?? 'this firm'} phone={contact?.phone ?? lead.firm?.public_phone ?? null} />
       <DemoDialog open={demoOpen} onOpenChange={setDemoOpen} demo={editingDemo} leadId={lead.id} />
       <LostReasonDialog open={losing} onOpenChange={setLosing} onConfirm={confirmLost} loading={update.isPending} />
       <FollowupFormDialog open={followupOpen} onOpenChange={setFollowupOpen} leadId={lead.id} contactId={lead.primary_contact_id} followup={editingFollowup} defaultEmail={contact?.email ?? lead.firm?.public_email ?? null} prefill={editingFollowup ? null : draftPrefill} />

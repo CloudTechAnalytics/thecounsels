@@ -411,6 +411,23 @@ export type AudienceRow = {
   score: number
   excluded_reason: string | null
 }
+export type CallOutcome = 'spoke' | 'no_answer' | 'callback' | 'wants_demo' | 'not_interested' | 'wrong_number' | 'do_not_call'
+export type CallListRow = {
+  lead_id: string
+  firm_name: string
+  city: string | null
+  contact_name: string | null
+  job_title: string | null
+  phone: string
+  stage: GrowthStage
+  score: number
+  reason: string
+  priority: number
+  due_at: string | null
+  last_call_at: string | null
+  last_email_at: string | null
+}
+export type NoPhoneRow = { lead_id: string; firm_id: string; firm_name: string; city: string | null; website: string | null; stage: GrowthStage; score: number; contact_name: string | null }
 export type WhatsappConfig = { business_number: string; cloud_api_ready: boolean }
 
 export type OutreachConfig = {
@@ -625,6 +642,9 @@ export type GrowthSchema = {
     unapprove_campaign: { Args: { p_campaign: string }; Returns: undefined }
     launch_campaign: { Args: { p_campaign: string }; Returns: Json }
     cancel_campaign: { Args: { p_campaign: string }; Returns: number }
+    call_list: { Args: { p_limit?: number }; Returns: CallListRow[] }
+    leads_without_phone: { Args: { p_limit?: number }; Returns: NoPhoneRow[] }
+    log_call: { Args: { p_lead: string; p_outcome: string; p_notes?: string | null; p_callback_at?: string | null }; Returns: Json }
     search_knowledge: {
       Args: { p_query: string; p_limit?: number; p_category?: string | null }
       Returns: { id: string; title: string; category: KnowledgeCategory; template_key: string | null; body: string; snippet: string; rank: number }[]

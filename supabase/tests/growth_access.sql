@@ -63,7 +63,7 @@ begin
   select count(*) into n from growth.search_knowledge('price', 5);
   if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL F searches knowledge; '; end if;
 
-  select (select count(*) from growth.webchat_sessions) + (select count(*) from growth.webchat_messages) + (select count(*) from growth.demo_bookings) + (select count(*) from growth.campaigns) + (select count(*) from growth.campaign_members) + (select count(*) from growth.email_events) into n;
+  select (select count(*) from growth.webchat_sessions) + (select count(*) from growth.webchat_messages) + (select count(*) from growth.demo_bookings) + (select count(*) from growth.campaigns) + (select count(*) from growth.campaign_members) + (select count(*) from growth.email_events) + (select count(*) from growth.call_list(10)) + (select count(*) from growth.leads_without_phone(10)) into n;
   if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL F reads chats/demos; '; end if;
 
   -- ── A: platform admin, full workflow ────────────────────────────────────
@@ -208,6 +208,27 @@ begin
     insert into growth.webchat_sessions (token_hash) values ('zz-test');
     fail := fail + 1; log := log || 'FAIL staff created a chat; ';
   exception when others then pass := pass + 1; end;
+
+  -- calls: call list, outcomes set the next step, do-not-call blocks the number
+  v_lead2 := growth.create_lead('{"name":"ZZ Call Test Chambers","country":"NG","public_phone":"+2348000000001"}', '{"full_name":"Bisi Caller"}', '{"stage":"contacted"}');
+  select count(*) into n from growth.call_list(500) where lead_id = v_lead2;
+  if n = 1 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL lead with phone not on call list; '; end if;
+  perform growth.log_call(v_lead2, 'no_answer', null, null);
+  select count(*) into n from growth.followups where lead_id = v_lead2 and status = 'pending' and channel = 'phone';
+  if n = 1 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL no_answer retry; '; end if;
+  begin
+    perform growth.log_call(v_lead2, 'callback', null, null);
+    fail := fail + 1; log := log || 'FAIL callback without time; ';
+  exception when others then pass := pass + 1; end;
+  perform growth.log_call(v_lead2, 'wants_demo', 'Friday', null);
+  select count(*) into n from growth.demo_bookings where lead_id = v_lead2;
+  if n = 1 and (select stage from growth.leads where id = v_lead2) = 'engaged'
+     and not exists (select 1 from growth.followups where lead_id = v_lead2 and channel = 'phone' and status = 'pending') then pass := pass + 1;
+  else fail := fail + 1; log := log || 'FAIL wants_demo; '; end if;
+  perform growth.log_call(v_lead2, 'do_not_call', 'asked', null);
+  select count(*) into n from growth.call_list(500) where lead_id = v_lead2;
+  if n = 0 and exists (select 1 from growth.suppressions where kind = 'phone' and value = '+2348000000001') then pass := pass + 1;
+  else fail := fail + 1; log := log || 'FAIL do_not_call; '; end if;
 
   -- campaigns: approval gate, frozen once approved, privileged webhook functions
   insert into growth.campaigns (name, email_subject, email_body, filters)

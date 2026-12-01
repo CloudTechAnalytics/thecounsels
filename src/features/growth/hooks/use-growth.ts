@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { growthService } from '../services/growth.service'
-import type { CampaignFilters, CampaignRow, WhatsappConfig } from '@/shared/types/growth.types'
+import type { CallOutcome, CampaignFilters, CampaignRow, WhatsappConfig } from '@/shared/types/growth.types'
 import type { AiConfig, DemoBookingRow, GrowthFollowupRow, GrowthLeadRow, KnowledgeDocumentRow, OutreachConfig, ScoringConfig, WebchatConfig, WebchatSessionRow } from '@/shared/types/growth.types'
 import type { AssistantRequest, AssistantStatus } from '../services/growth.service'
 import type { ImportRow } from '../lib/csv'
@@ -42,6 +42,8 @@ export const growthKeys = {
   replied: (id: string) => ['growth', 'campaign-replied', id] as const,
   emailEvents: ['growth', 'email-events'] as const,
   whatsapp: ['growth', 'whatsapp'] as const,
+  calls: ['growth', 'calls'] as const,
+  noPhone: ['growth', 'no-phone'] as const,
 }
 
 /** Every write can move counts on several screens — refresh the whole growth cache. */
@@ -277,6 +279,20 @@ export const useWhatsapp = () => useQuery({ queryKey: growthKeys.whatsapp, query
 export function useSaveWhatsapp() {
   const invalidate = useInvalidateGrowth()
   return useMutation({ mutationFn: (w: WhatsappConfig) => growthService.saveWhatsapp(w), onSuccess: invalidate })
+}
+export const useCallList = () => useQuery({ queryKey: growthKeys.calls, queryFn: growthService.callList })
+export const useLeadsWithoutPhone = () => useQuery({ queryKey: growthKeys.noPhone, queryFn: growthService.leadsWithoutPhone })
+export function useLogCall() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ leadId, outcome, notes, callbackAt }: { leadId: string; outcome: CallOutcome; notes: string; callbackAt: string | null }) =>
+      growthService.logCall(leadId, outcome, notes, callbackAt),
+    onSuccess: invalidate,
+  })
+}
+export function useSetFirmPhone() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: ({ firmId, phone }: { firmId: string; phone: string }) => growthService.setFirmPhone(firmId, phone), onSuccess: invalidate })
 }
 export const useOutreach = () => useQuery({ queryKey: growthKeys.outreach, queryFn: growthService.getOutreach })
 export function useSaveOutreach() {

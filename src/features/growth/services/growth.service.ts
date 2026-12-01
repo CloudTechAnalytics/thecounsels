@@ -19,6 +19,9 @@ import type {
   AgentRunRow,
   AiConfig,
   AudienceRow,
+  CallListRow,
+  CallOutcome,
+  NoPhoneRow,
   CampaignFilters,
   CampaignMemberRow,
   CampaignRow,
@@ -71,7 +74,7 @@ export type AssistantStatus = {
 }
 
 const LEAD_SELECT =
-  '*, firm:firms(id, name, country, city, size_band, domain, organization_id, firm_type, public_email), contact:contacts!leads_primary_contact_id_fkey(id, full_name, job_title, email, phone, is_decision_maker, email_verified, phone_verified, do_not_contact_at, linkedin_url)'
+  '*, firm:firms(id, name, country, city, size_band, domain, organization_id, firm_type, public_email, public_phone), contact:contacts!leads_primary_contact_id_fkey(id, full_name, job_title, email, phone, is_decision_maker, email_verified, phone_verified, do_not_contact_at, linkedin_url)'
 
 /** PostgREST caps a response at 1,000 rows — page through to get everything. */
 async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
@@ -578,6 +581,30 @@ export const growthService = {
     const { error, count } = await g().from('settings').update({ whatsapp }, { count: 'exact' }).eq('id', true)
     if (error) throw error
     if (!count) throw new Error('Only a platform owner or administrator can change this.')
+  },
+
+  // -- Calls -----------------------------------------------------------------
+  async callList(): Promise<CallListRow[]> {
+    const { data, error } = await g().rpc('call_list', { p_limit: 300 })
+    if (error) throw error
+    return (data ?? []) as CallListRow[]
+  },
+
+  async leadsWithoutPhone(): Promise<NoPhoneRow[]> {
+    const { data, error } = await g().rpc('leads_without_phone', { p_limit: 300 })
+    if (error) throw error
+    return (data ?? []) as NoPhoneRow[]
+  },
+
+  async logCall(leadId: string, outcome: CallOutcome, notes: string, callbackAt: string | null): Promise<{ next: string | null }> {
+    const { data, error } = await g().rpc('log_call', { p_lead: leadId, p_outcome: outcome, p_notes: notes || null, p_callback_at: callbackAt })
+    if (error) throw error
+    return data as unknown as { next: string | null }
+  },
+
+  async setFirmPhone(firmId: string, phone: string): Promise<void> {
+    const { error } = await g().from('firms').update({ public_phone: phone.trim() || null }).eq('id', firmId)
+    if (error) throw error
   },
 
   async getOutreach(): Promise<OutreachConfig> {
