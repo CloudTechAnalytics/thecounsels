@@ -27,7 +27,7 @@ function AddPhone({ firmId }: { firmId: string }) {
   const [v, setV] = React.useState('')
   return (
     <form
-      className="flex gap-2"
+      className="flex w-full gap-2 sm:w-auto"
       onSubmit={async (e) => {
         e.preventDefault()
         if (v.replace(/\D/g, '').length < 7) return toast.error('Enter the full number with the country code, e.g. +234…')
@@ -39,7 +39,7 @@ function AddPhone({ firmId }: { firmId: string }) {
         }
       }}
     >
-      <Input className="h-9 w-48" placeholder="+234…" value={v} onChange={(e) => setV(e.target.value)} />
+      <Input type="tel" className="h-10 flex-1 sm:h-9 sm:w-48 sm:flex-none" placeholder="+234…" value={v} onChange={(e) => setV(e.target.value)} />
       <Button size="sm" variant="outline" loading={save.isPending}>Add</Button>
     </form>
   )
@@ -84,7 +84,7 @@ export function CallsPage() {
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div>
           {tab === 'call' ? (
             calls.error ? (
@@ -100,7 +100,7 @@ export function CallsPage() {
                 <ul className="divide-y">
                   {callRows.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted-foreground">Nobody matches "{q}".</li>}
                   {callRows.map((c) => (
-                    <li key={c.lead_id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                    <li key={c.lead_id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <Link to={`/platform/growth/leads/${c.lead_id}`} className="font-medium hover:text-primary">{c.firm_name}</Link>
@@ -116,9 +116,10 @@ export function CallsPage() {
                           {c.last_email_at && <span>last emailed {formatDistanceToNow(new Date(c.last_email_at), { addSuffix: true })}</span>}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Button asChild size="sm"><a href={telHref(c.phone)}><Phone className="h-4 w-4" /> {c.phone}</a></Button>
-                        <Button size="sm" variant="outline" onClick={() => setLogging(c)}>Log call</Button>
+                      {/* Phones: one big thumb-sized Call button across the card, Log call beside it. */}
+                      <div className="flex w-full items-center gap-2 sm:w-auto">
+                        <Button asChild className="h-11 flex-1 sm:h-9 sm:flex-none"><a href={telHref(c.phone)}><Phone className="h-4 w-4" /> {c.phone}</a></Button>
+                        <Button variant="outline" className="h-11 sm:h-9" onClick={() => setLogging(c)}>Log call</Button>
                       </div>
                     </li>
                   ))}
@@ -136,7 +137,7 @@ export function CallsPage() {
               </p>
               <ul className="divide-y">
                 {noPhone.data!.map((r) => (
-                  <li key={r.lead_id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <li key={r.lead_id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <Link to={`/platform/growth/leads/${r.lead_id}`} className="font-medium hover:text-primary">{r.firm_name}</Link>
                       <p className="text-xs text-muted-foreground">

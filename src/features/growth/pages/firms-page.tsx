@@ -109,7 +109,7 @@ export function FirmsPage() {
         </div>
         {tab === 'firms' && countries.length > 1 && (
           <Select value={country} onValueChange={setCountry}>
-            <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-[calc(50%-0.25rem)] sm:w-44"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All countries</SelectItem>
               {countries.map((c) => <SelectItem key={c} value={c}>{countryName(c)}</SelectItem>)}
@@ -126,7 +126,30 @@ export function FirmsPage() {
         firms.data?.length === 0 ? (
           <Card><EmptyState icon={Building2} title="No firms yet" description="Firms are added when you create or import a lead, or here directly while researching." /></Card>
         ) : (
-          <Card className="overflow-hidden">
+          <>
+          <Card className="md:hidden">
+            <ul className="divide-y">
+              {firmRows.length === 0 && <li className="px-4 py-10 text-center text-sm text-muted-foreground">No firms match.</li>}
+              {firmRows.map((f) => {
+                const lead = openLeadByFirm.get(f.id) ?? latestLeadByFirm.get(f.id)
+                return (
+                  <li key={f.id}>
+                    <Link to={`/platform/growth/firms/${f.id}`} className="block px-4 py-3.5 active:bg-muted/50">
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="min-w-0 font-medium leading-snug">{f.name}</p>
+                        {lead && <StageBadge stage={lead.stage} />}
+                      </div>
+                      <p className="mt-0.5 truncate text-sm text-muted-foreground">
+                        {[f.city, f.country && countryName(f.country), f.size_band && SIZE_LABEL[f.size_band]].filter(Boolean).join(' · ') || FIRM_TYPE_LABEL[f.firm_type]}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{contactCount.get(f.id) ?? 0} contact{(contactCount.get(f.id) ?? 0) === 1 ? '' : 's'}{f.public_phone ? ` · ${f.public_phone}` : ''}</p>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </Card>
+          <Card className="hidden overflow-hidden md:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -167,11 +190,30 @@ export function FirmsPage() {
               </TableBody>
             </Table>
           </Card>
+          </>
         )
       ) : contacts.data?.length === 0 ? (
         <Card><EmptyState icon={UserRound} title="No contacts yet" description="Decision-makers and other people at prospective firms." /></Card>
       ) : (
-        <Card className="overflow-hidden">
+        <>
+        <Card className="md:hidden">
+          <ul className="divide-y">
+            {contactRows.length === 0 && <li className="px-4 py-10 text-center text-sm text-muted-foreground">No contacts match.</li>}
+            {contactRows.map((c) => (
+              <li key={c.id}>
+                <button type="button" className="block w-full px-4 py-3.5 text-left active:bg-muted/50" onClick={() => { setEditingContact(c); setContactOpen(true) }}>
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="min-w-0 font-medium leading-snug">{c.full_name}</p>
+                    {isSuppressed(c, suppressions) ? <Badge variant="destructive">Do not contact</Badge> : c.is_decision_maker ? <Badge>Decision-maker</Badge> : null}
+                  </div>
+                  <p className="mt-0.5 truncate text-sm text-muted-foreground">{[c.job_title, c.firm?.name].filter(Boolean).join(' · ') || '—'}</p>
+                  {(c.email || c.phone) && <p className="mt-0.5 truncate text-xs text-muted-foreground">{[c.email, c.phone].filter(Boolean).join(' · ')}</p>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card className="hidden overflow-hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -206,6 +248,7 @@ export function FirmsPage() {
             </TableBody>
           </Table>
         </Card>
+        </>
       )}
 
       <FirmFormDialog open={firmOpen} onOpenChange={setFirmOpen} onSaved={(id) => navigate(`/platform/growth/firms/${id}`)} />

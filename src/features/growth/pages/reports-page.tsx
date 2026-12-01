@@ -76,7 +76,7 @@ export function ReportsPage() {
         actions={
           <div className="flex gap-2">
             <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
-              <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-[calc(50%-0.25rem)] sm:w-40"><SelectValue /></SelectTrigger>
               <SelectContent>{Object.entries(PERIOD_LABEL).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent>
             </Select>
           </div>
@@ -87,14 +87,14 @@ export function ReportsPage() {
         <Skeleton className="h-96" />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <KpiCard label="Emails sent" value={r.emails_sent} hint={`${r.emails_logged} emails logged in total`} icon={Mail} />
             <KpiCard label="Calls made" value={r.calls.total} hint={PERIOD_LABEL[period]} icon={PhoneCall} />
             <KpiCard label="Firms that replied" value={r.replies} hint={PERIOD_LABEL[period]} icon={MessageSquareReply} />
             <KpiCard label="Follow-ups on time" value={pct(r.followups.done_on_time, r.followups.done)} hint={`${r.followups.done} done · ${r.followups.overdue_now} overdue now`} icon={CheckCircle2} />
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card>
               <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-base"><Lightbulb className="h-4 w-4 text-primary" /> What to do next</CardTitle></CardHeader>
               <CardContent>
@@ -155,7 +155,7 @@ export function ReportsPage() {
             </CardContent>
           </Card>
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card>
               <CardHeader className="pb-2"><CardTitle className="text-base">Calls — what happened</CardTitle></CardHeader>
               <CardContent>
@@ -193,7 +193,7 @@ export function ReportsPage() {
             </Card>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card>
               <CardHeader className="pb-2"><CardTitle className="text-base">Campaigns</CardTitle></CardHeader>
               <CardContent className="px-0">

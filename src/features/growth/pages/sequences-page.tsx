@@ -271,7 +271,7 @@ export function SequencesPage() {
       ) : sequences.length === 0 && selected !== 'new' ? (
         <Card><EmptyState icon={ListOrdered} title="No sequences yet" description="Build your first multi-step plan." /></Card>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
           <Card className="h-fit">
             <ul className="divide-y">
               {sequences.map((s) => (

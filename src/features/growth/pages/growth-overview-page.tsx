@@ -131,11 +131,11 @@ export function GrowthOverviewPage() {
 
       <div className="flex flex-wrap gap-2">
         <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
-          <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-[calc(50%-0.25rem)] sm:w-40"><SelectValue /></SelectTrigger>
           <SelectContent>{Object.entries(PERIOD_LABEL).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent>
         </Select>
         <Select value={owner} onValueChange={setOwner}>
-          <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-[calc(50%-0.25rem)] sm:w-40"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All owners</SelectItem>
             <SelectItem value="me">Mine</SelectItem>
@@ -143,7 +143,7 @@ export function GrowthOverviewPage() {
           </SelectContent>
         </Select>
         <Select value={source} onValueChange={(v) => setSource(v as GrowthSource | 'all')}>
-          <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-[calc(50%-0.25rem)] sm:w-40"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All channels</SelectItem>
             {SOURCES.map((s) => <SelectItem key={s} value={s}>{SOURCE_LABEL[s]}</SelectItem>)}
@@ -164,7 +164,7 @@ export function GrowthOverviewPage() {
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <KpiCard label="Open leads" value={o?.open_leads ?? 0} hint={o?.avg_score_open != null ? `Average score ${o.avg_score_open} · ${o.total_prospects} prospects in total` : undefined} icon={Target} loading={isLoading} />
             <KpiCard label="New leads" value={o?.new_leads ?? 0} hint={PERIOD_LABEL[period]} icon={TrendingUp} loading={isLoading} />
             <KpiCard label="Win rate" value={pct(o?.closed_won ?? 0, closed)} hint={closed ? `${o?.closed_won} won · ${o?.closed_lost} lost or disqualified, closed in period` : 'No leads closed in this period'} icon={Trophy} loading={isLoading} />
@@ -190,7 +190,7 @@ export function GrowthOverviewPage() {
             </Link>
           )}
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-base">Funnel — leads that reached each stage</CardTitle>
@@ -203,11 +203,11 @@ export function GrowthOverviewPage() {
                 <CardTitle className="text-base">New leads per {o?.trend_bucket ?? 'week'}</CardTitle>
                 <p className="text-xs text-muted-foreground">{PERIOD_LABEL[period]}</p>
               </CardHeader>
-              <CardContent>{isLoading ? <Skeleton className="h-56" /> : trend.length ? <BarChart data={trend} /> : <p className="text-sm text-muted-foreground">No data.</p>}</CardContent>
+              <CardContent>{isLoading ? <Skeleton className="h-56" /> : trend.length ? <div className="overflow-x-auto"><BarChart data={trend} className="min-w-[320px]" /></div> : <p className="text-sm text-muted-foreground">No data.</p>}</CardContent>
             </Card>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-base">Channels</CardTitle>
@@ -264,7 +264,7 @@ export function GrowthOverviewPage() {
             </Card>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <UnlinkedSignups />
             <Card>
               <CardHeader className="pb-2"><CardTitle className="text-base">Recent activity</CardTitle></CardHeader>

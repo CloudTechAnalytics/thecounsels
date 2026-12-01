@@ -7,6 +7,7 @@ import { SidebarCollapseToggle } from '@/shared/components/layout/sidebar-collap
 import { PlatformNotifications } from '@/shared/components/layout/platform-notifications'
 import { SupportAccessWaitingBanner } from '@/features/platform/components/support-access-waiting-banner'
 import { UserMenu } from '@/shared/components/layout/user-menu'
+import { PlatformMobileTabBar } from '@/shared/components/layout/platform-mobile-tab-bar'
 import { ThemeToggle } from '@/shared/components/theme-toggle'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
@@ -73,12 +74,13 @@ export function PlatformLayout() {
         {/* min-w-0 is load-bearing — see organization-layout.tsx's own
          * comment for why (this is the exact page the real bug was
          * reported on: the Platform Console's Organizations table). */}
-        <main className="min-w-0 flex-1 overflow-y-auto">
+        <main className="min-w-0 flex-1 overflow-y-auto pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
           <div className="mx-auto w-full max-w-[1800px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             <Outlet />
           </div>
         </main>
       </div>
+      <PlatformMobileTabBar onMore={() => setMobileOpen(true)} />
     </div>
   )
 }

@@ -121,7 +121,9 @@ export function PipelinePage() {
   const subs = useLinkedSubscriptions(leads.map((l) => l.organization_id).filter((x): x is string => Boolean(x)))
   const update = useUpdateLead()
 
-  const view = (params.get('view') as View) || 'board'
+  // Phones open on the list (the board needs a wide screen); desktop opens on the board.
+  const isPhone = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
+  const view = (params.get('view') as View) || (isPhone ? 'table' : 'board')
   const setView = (v: View) => setParams((p) => { p.set('view', v); return p }, { replace: true })
   const [search, setSearch] = React.useState('')
   const [owner, setOwner] = React.useState('all')
@@ -235,7 +237,7 @@ export function PipelinePage() {
         description="Every sales opportunity, from first research to paying customer."
         actions={
           <div className="flex flex-wrap gap-2">
-            <ExportButton filename="counsel-growth-leads" sheets={[{ name: 'Leads', rows: exportRows }]} disabled={!exportRows.length} />
+            <span className="hidden sm:inline-flex"><ExportButton filename="counsel-growth-leads" sheets={[{ name: 'Leads', rows: exportRows }]} disabled={!exportRows.length} /></span>
             <Button variant="outline" onClick={() => setImporting(true)}><Upload className="h-4 w-4" /> Import</Button>
             <Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> New lead</Button>
           </div>
@@ -256,7 +258,7 @@ export function PipelinePage() {
           <Input className="pl-9" placeholder="Search firm, contact, email, tag" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <Select value={owner} onValueChange={setOwner}>
-          <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-[calc(50%-0.25rem)] sm:w-40"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All owners</SelectItem>
             <SelectItem value="me">Mine</SelectItem>
@@ -265,14 +267,14 @@ export function PipelinePage() {
           </SelectContent>
         </Select>
         <Select value={source} onValueChange={(v) => setSource(v as GrowthSource | 'all')}>
-          <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-[calc(50%-0.25rem)] sm:w-40"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All sources</SelectItem>
             {SOURCES.map((s) => <SelectItem key={s} value={s}>{SOURCE_LABEL[s]}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={String(minScore)} onValueChange={(v) => setMinScore(Number(v))}>
-          <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-[calc(50%-0.25rem)] sm:w-36"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="0">Any score</SelectItem>
             <SelectItem value="40">Score 40+</SelectItem>
@@ -282,7 +284,7 @@ export function PipelinePage() {
         {view === 'table' && (
           <>
             <Select value={stage} onValueChange={(v) => setStage(v as GrowthStage | 'open' | 'all')}>
-              <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-[calc(50%-0.25rem)] sm:w-40"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="open">Open leads</SelectItem>
                 <SelectItem value="all">All stages</SelectItem>
@@ -290,7 +292,7 @@ export function PipelinePage() {
               </SelectContent>
             </Select>
             <Select value={sort} onValueChange={(v) => setSort(v as Sort)}>
-              <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-[calc(50%-0.25rem)] sm:w-44"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="updated">Recently updated</SelectItem>
                 <SelectItem value="score">Highest score</SelectItem>
@@ -355,7 +357,36 @@ export function PipelinePage() {
           </div>
         </>
       ) : (
-        <Card className="overflow-hidden">
+        <>
+        {/* Phones: one card per lead, like the firm app's lists. */}
+        <Card className="md:hidden">
+          <ul className="divide-y">
+            {filtered.length === 0 && <li className="px-4 py-10 text-center text-sm text-muted-foreground">No leads match these filters.</li>}
+            {filtered.map((l) => (
+              <li key={l.id}>
+                <Link to={`/platform/growth/leads/${l.id}`} className="block px-4 py-3.5 active:bg-muted/50">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="min-w-0 font-medium leading-snug">{l.firm?.name}</p>
+                    <ScorePill score={l.score} />
+                  </div>
+                  <p className="mt-0.5 truncate text-sm text-muted-foreground">
+                    {[l.contact?.full_name, l.firm?.city].filter(Boolean).join(' · ') || 'No named contact'}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <StageBadge stage={l.stage} />
+                    <SignupBadge sub={l.organization_id ? subByOrg.get(l.organization_id) : undefined} />
+                    {l.next_followup_at && (
+                      <span className={cn('inline-flex items-center gap-1 text-xs', isPast(new Date(l.next_followup_at)) ? 'font-medium text-destructive' : 'text-muted-foreground')}>
+                        <CalendarClock className="h-3 w-3" /> {format(new Date(l.next_followup_at), 'd MMM')}
+                      </span>
+                    )}
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card className="hidden overflow-hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -403,6 +434,7 @@ export function PipelinePage() {
             </TableBody>
           </Table>
         </Card>
+        </>
       )}
 
       <LeadFormDialog open={creating} onOpenChange={(o) => { setCreating(o); if (!o && params.get('new')) setParams((p) => { p.delete('new'); return p }, { replace: true }) }} />

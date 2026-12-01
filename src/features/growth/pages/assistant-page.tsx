@@ -54,7 +54,7 @@ export function AssistantPage() {
     <div className="space-y-6">
       <PageHeader title="AI Sales Assistant" description="Answers from the approved Knowledge Base only. It drafts; you decide what is sent." actions={<AssistantStatusPill />} />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
           <Card>
             <CardHeader className="space-y-3 pb-3">

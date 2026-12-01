@@ -81,7 +81,7 @@ export function FollowupsPage() {
           ]}
         />
         <Select value={scope} onValueChange={(v) => setScope(v as 'mine' | 'all')}>
-          <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-[calc(50%-0.25rem)] sm:w-36"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="mine">Mine</SelectItem>
             <SelectItem value="all">Everyone's</SelectItem>
