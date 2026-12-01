@@ -235,6 +235,78 @@ export type GrowthImportBatchRow = {
   undone_at: string | null
 }
 
+export type KnowledgeCategory =
+  | 'product_overview'
+  | 'features'
+  | 'plans_pricing'
+  | 'faq'
+  | 'onboarding'
+  | 'limitations'
+  | 'sales_script'
+  | 'objection'
+  | 'template'
+  | 'demo'
+  | 'support'
+  | 'other'
+export type KnowledgeStatus = 'draft' | 'published' | 'archived'
+
+export type KnowledgeDocumentRow = {
+  id: string
+  title: string
+  category: KnowledgeCategory
+  template_key: string | null
+  body: string
+  status: KnowledgeStatus
+  source: string | null
+  tags: string[]
+  version: number
+  owner_id: string | null
+  created_by: string | null
+  updated_by: string | null
+  published_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type KnowledgeVersionRow = {
+  id: string
+  document_id: string
+  version: number
+  title: string
+  category: KnowledgeCategory
+  body: string
+  status: KnowledgeStatus
+  edited_by: string | null
+  created_at: string
+}
+
+export type AiProvider = 'rule_based' | 'groq' | 'gemini' | 'ollama'
+export type AiConfig = {
+  provider: AiProvider
+  model: string | null
+  fallback: AiProvider
+  daily_limit: number
+  timeout_ms: number
+  share_lead_details: boolean
+  ollama_url: string | null
+}
+
+export type AgentRunRow = {
+  id: string
+  user_id: string | null
+  task: string
+  lead_id: string | null
+  provider: AiProvider
+  model: string | null
+  status: 'ok' | 'fallback' | 'no_answer' | 'error'
+  input: string | null
+  output: string | null
+  sources: string[]
+  latency_ms: number | null
+  error: string | null
+  created_at: string
+}
+
 export type OutreachConfig = {
   auto_send_enabled: boolean
   from: string
@@ -246,6 +318,7 @@ export type GrowthSettingsRow = {
   id: boolean
   scoring: ScoringConfig
   outreach: OutreachConfig
+  ai: AiConfig
   updated_at: string
   updated_by: string | null
 }
@@ -304,7 +377,7 @@ export type GrowthSchema = {
   Tables: {
     settings: {
       Row: GrowthSettingsRow
-      Insert: Writable<GrowthSettingsRow, 'scoring' | 'outreach'>
+      Insert: Writable<GrowthSettingsRow, 'scoring' | 'outreach' | 'ai'>
       Update: Partial<GrowthSettingsRow>
       Relationships: []
     }
@@ -360,6 +433,24 @@ export type GrowthSchema = {
       Update: Partial<GrowthConsentRow>
       Relationships: []
     }
+    knowledge_documents: {
+      Row: KnowledgeDocumentRow
+      Insert: Writable<KnowledgeDocumentRow, 'title' | 'body'>
+      Update: Partial<KnowledgeDocumentRow>
+      Relationships: []
+    }
+    knowledge_versions: {
+      Row: KnowledgeVersionRow
+      Insert: Writable<KnowledgeVersionRow, 'document_id' | 'version' | 'title' | 'category' | 'body' | 'status'>
+      Update: Partial<KnowledgeVersionRow>
+      Relationships: []
+    }
+    agent_runs: {
+      Row: AgentRunRow
+      Insert: Writable<AgentRunRow, 'task' | 'provider' | 'status'>
+      Update: Partial<AgentRunRow>
+      Relationships: []
+    }
     suppressions: {
       Row: GrowthSuppressionRow
       Insert: Writable<GrowthSuppressionRow, 'kind' | 'value'>
@@ -379,6 +470,10 @@ export type GrowthSchema = {
     clear_do_not_contact: { Args: { p_contact: string }; Returns: undefined }
     can_admin: { Args: Record<string, never>; Returns: boolean }
     has_access: { Args: Record<string, never>; Returns: boolean }
+    search_knowledge: {
+      Args: { p_query: string; p_limit?: number; p_category?: string | null }
+      Returns: { id: string; title: string; category: KnowledgeCategory; template_key: string | null; body: string; snippet: string; rank: number }[]
+    }
   }
   Enums: { [_ in never]: never }
   CompositeTypes: { [_ in never]: never }

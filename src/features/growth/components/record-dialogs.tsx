@@ -314,6 +314,7 @@ export function FollowupFormDialog({
   contactId,
   followup,
   defaultEmail,
+  prefill,
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
@@ -322,6 +323,8 @@ export function FollowupFormDialog({
   followup?: GrowthFollowupRow | null
   /** Pre-fills "To" when turning on automatic sending. */
   defaultEmail?: string | null
+  /** New follow-up pre-filled from an assistant draft. */
+  prefill?: { title: string; email_subject: string; email_body: string } | null
 }) {
   const save = useSaveFollowup()
   const { data: people = [] } = usePlatformPeople()
@@ -359,9 +362,22 @@ export function FollowupFormDialog({
             email_subject: followup.email_subject ?? '',
             email_body: followup.email_body ?? '',
           }
-        : { title: '', channel: 'email', due_at: toLocalInput(tomorrow), priority: 'medium', owner_id: null, notes: '', template_key: null, auto_send: false, email_to: defaultEmail ?? '', email_subject: '', email_body: '' },
+        : {
+            title: prefill?.title ?? '',
+            channel: 'email',
+            due_at: toLocalInput(tomorrow),
+            priority: 'medium',
+            owner_id: null,
+            notes: '',
+            template_key: null,
+            // A drafted email is meant to be sent; the person still chooses when.
+            auto_send: Boolean(prefill && defaultEmail),
+            email_to: defaultEmail ?? '',
+            email_subject: prefill?.email_subject ?? '',
+            email_body: prefill?.email_body ?? '',
+          },
     )
-  }, [open, followup, defaultEmail])
+  }, [open, followup, defaultEmail, prefill])
 
   const applyTemplate = (key: string) => {
     const t = FOLLOWUP_TEMPLATES.find((x) => x.key === key)
@@ -407,7 +423,7 @@ export function FollowupFormDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{followup ? 'Edit follow-up' : 'Schedule a follow-up'}</DialogTitle>
-          <DialogDescription>A reminder for a person to act. Nothing is sent automatically.</DialogDescription>
+          <DialogDescription>A reminder for a person to act. For email you can also have it sent automatically at the due time.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           {!followup && (

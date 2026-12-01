@@ -124,6 +124,8 @@ import { FirmsPage } from '@/features/growth/pages/firms-page'
 import { FirmDetailPage } from '@/features/growth/pages/firm-detail-page'
 import { FollowupsPage } from '@/features/growth/pages/followups-page'
 import { GrowthSettingsPage } from '@/features/growth/pages/growth-settings-page'
+import { KnowledgeBasePage } from '@/features/growth/pages/knowledge-base-page'
+import { AssistantPage as GrowthAssistantPage } from '@/features/growth/pages/assistant-page'
 
 const withPermission = (
   node: React.ReactNode,
@@ -276,6 +278,8 @@ export const router = createBrowserRouter([
                   { path: 'growth/firms/:id', element: <FirmDetailPage /> },
                   { path: 'growth/followups', element: <FollowupsPage /> },
                   { path: 'growth/settings', element: <GrowthSettingsPage /> },
+                  { path: 'growth/assistant', element: <GrowthAssistantPage /> },
+                  { path: 'growth/knowledge', element: <KnowledgeBasePage /> },
                 ],
               },
             ],

@@ -16,7 +16,11 @@ import type {
   GrowthOverview,
   GrowthSuppressionKind,
   GrowthSuppressionRow,
+  AgentRunRow,
+  AiConfig,
   ImportResult,
+  KnowledgeDocumentRow,
+  KnowledgeVersionRow,
   OutreachConfig,
   ScoringConfig,
   UnlinkedSignup,
@@ -33,6 +37,29 @@ import type {
 } from '../types'
 
 const g = () => supabase.schema('growth')
+
+export type AssistantTask = 'status' | 'answer' | 'objection' | 'draft' | 'summary' | 'next_action' | 'demo_prep'
+export type AssistantRequest = { task: AssistantTask; question?: string; lead_id?: string; template_key?: string }
+export type AssistantResponse = {
+  task: AssistantTask
+  provider: AiConfig['provider']
+  configured_provider: AiConfig['provider']
+  status: 'ok' | 'fallback' | 'no_answer' | 'error'
+  subject: string | null
+  text: string
+  sources: { id: string; title: string; category: string }[]
+  note: string | null
+  latency_ms: number
+}
+export type AssistantStatus = {
+  provider: AiConfig['provider']
+  model: string | null
+  ai_ready: boolean
+  reason: string | null
+  ai_calls_today: number
+  daily_limit: number
+  share_lead_details: boolean
+}
 
 const LEAD_SELECT =
   '*, firm:firms(id, name, country, city, size_band, domain, organization_id, firm_type, public_email), contact:contacts!leads_primary_contact_id_fkey(id, full_name, job_title, email, phone, is_decision_maker, email_verified, phone_verified, do_not_contact_at)'
@@ -345,6 +372,72 @@ export const growthService = {
     const { data, error } = await g().from('settings').select('scoring, updated_at').single()
     if (error) throw error
     return data as unknown as { scoring: ScoringConfig; updated_at: string }
+  },
+
+  // -- Knowledge base --------------------------------------------------------
+  async listKnowledge(): Promise<KnowledgeDocumentRow[]> {
+    const { data, error } = await g().from('knowledge_documents').select('id, title, category, template_key, body, status, source, tags, version, owner_id, created_by, updated_by, published_at, created_at, updated_at').order('updated_at', { ascending: false })
+    if (error) throw error
+    return (data ?? []) as KnowledgeDocumentRow[]
+  },
+
+  async saveKnowledge(input: Partial<KnowledgeDocumentRow> & { title: string; body: string }, id?: string): Promise<string> {
+    const payload = clean(input)
+    if (id) {
+      const { error } = await g().from('knowledge_documents').update(payload).eq('id', id)
+      if (error) throw error
+      return id
+    }
+    const { data, error } = await g().from('knowledge_documents').insert(payload).select('id').single()
+    if (error) throw error
+    return data.id
+  },
+
+  async deleteKnowledge(id: string): Promise<void> {
+    const { error, count } = await g().from('knowledge_documents').delete({ count: 'exact' }).eq('id', id)
+    if (error) throw error
+    if (!count) throw new Error('Only a platform owner or administrator can delete a document. Archive it instead.')
+  },
+
+  async listKnowledgeVersions(documentId: string): Promise<KnowledgeVersionRow[]> {
+    const { data, error } = await g().from('knowledge_versions').select('*').eq('document_id', documentId).order('version', { ascending: false })
+    if (error) throw error
+    return (data ?? []) as KnowledgeVersionRow[]
+  },
+
+  // -- Assistant -------------------------------------------------------------
+  async askAssistant(input: AssistantRequest): Promise<AssistantResponse> {
+    const { data, error } = await supabase.functions.invoke('growth-assistant', { body: input })
+    if (error) {
+      const ctx = (error as { context?: Response }).context
+      let msg = error.message
+      try {
+        const j = ctx ? await ctx.json() : null
+        if (j?.error) msg = j.error
+      } catch {
+        /* keep message */
+      }
+      throw new Error(msg)
+    }
+    return data as AssistantResponse
+  },
+
+  async listAgentRuns(limit = 30): Promise<AgentRunRow[]> {
+    const { data, error } = await g().from('agent_runs').select('*').order('created_at', { ascending: false }).limit(limit)
+    if (error) throw error
+    return (data ?? []) as AgentRunRow[]
+  },
+
+  async getAi(): Promise<AiConfig> {
+    const { data, error } = await g().from('settings').select('ai').single()
+    if (error) throw error
+    return (data as unknown as { ai: AiConfig }).ai
+  },
+
+  async saveAi(ai: AiConfig): Promise<void> {
+    const { error, count } = await g().from('settings').update({ ai }, { count: 'exact' }).eq('id', true)
+    if (error) throw error
+    if (!count) throw new Error('Only a platform owner or administrator can change AI settings.')
   },
 
   async getOutreach(): Promise<OutreachConfig> {

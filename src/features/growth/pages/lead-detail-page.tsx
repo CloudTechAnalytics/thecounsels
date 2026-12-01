@@ -34,6 +34,7 @@ import {
 import { ALL_STAGES, CHANNEL_LABEL, INTEREST_LABEL, LOST_REASON_LABEL, PAIN_POINTS, PRIORITY_META, SOURCES, SOURCE_LABEL, STAGE_META, countryName } from '../lib/constants'
 import { ActivityComposer, ActivityTimeline } from '../components/activity-timeline'
 import { ContactFormDialog, FollowupFormDialog, LostReasonDialog } from '../components/record-dialogs'
+import { LeadAssistantCard } from '../components/assistant-ui'
 import { ChipsInput, Field, NONE, OwnerSelect, ScoreBreakdown, StageBadge } from '../components/growth-ui'
 import { SignupBadge } from './pipeline-page'
 import type { FollowupWithRefs } from '../types'
@@ -267,6 +268,7 @@ export function LeadDetailPage() {
   const [editingFollowup, setEditingFollowup] = React.useState<FollowupWithRefs | null>(null)
   const [contactOpen, setContactOpen] = React.useState(false)
   const [showDone, setShowDone] = React.useState(false)
+  const [draftPrefill, setDraftPrefill] = React.useState<{ title: string; email_subject: string; email_body: string } | null>(null)
 
   if (isLoading) return <div className="space-y-4"><Skeleton className="h-10 w-72" /><Skeleton className="h-96" /></div>
   if (isError) return <Card className="p-6 text-sm text-destructive">Could not load this lead: {errorMessage(error)}</Card>
@@ -336,7 +338,7 @@ export function LeadDetailPage() {
           <Card>
             <CardHeader className="flex-row items-center justify-between pb-3">
               <CardTitle className="text-base">Follow-ups</CardTitle>
-              <Button size="sm" variant="outline" disabled={suppressed} title={suppressed ? 'This contact asked not to be contacted' : undefined} onClick={() => { setEditingFollowup(null); setFollowupOpen(true) }}>
+              <Button size="sm" variant="outline" disabled={suppressed} title={suppressed ? 'This contact asked not to be contacted' : undefined} onClick={() => { setEditingFollowup(null); setDraftPrefill(null); setFollowupOpen(true) }}>
                 <Plus className="h-4 w-4" /> Schedule
               </Button>
             </CardHeader>
@@ -344,14 +346,14 @@ export function LeadDetailPage() {
               {pending.length === 0 ? (
                 <p className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarClock className="h-4 w-4" /> Nothing scheduled.{lead.stage !== 'customer' && lead.stage !== 'lost' && lead.stage !== 'disqualified' && ' Every open lead should have a next step.'}</p>
               ) : (
-                <ul className="divide-y">{pending.map((f) => <FollowupRow key={f.id} f={f} onEdit={() => { setEditingFollowup(f); setFollowupOpen(true) }} />)}</ul>
+                <ul className="divide-y">{pending.map((f) => <FollowupRow key={f.id} f={f} onEdit={() => { setEditingFollowup(f); setDraftPrefill(null); setFollowupOpen(true) }} />)}</ul>
               )}
               {done.length > 0 && (
                 <button type="button" className="mt-2 text-xs text-muted-foreground hover:underline" onClick={() => setShowDone(!showDone)}>
                   {showDone ? 'Hide' : 'Show'} {done.length} completed
                 </button>
               )}
-              {showDone && <ul className="divide-y">{done.map((f) => <FollowupRow key={f.id} f={f} onEdit={() => { setEditingFollowup(f); setFollowupOpen(true) }} />)}</ul>}
+              {showDone && <ul className="divide-y">{done.map((f) => <FollowupRow key={f.id} f={f} onEdit={() => { setEditingFollowup(f); setDraftPrefill(null); setFollowupOpen(true) }} />)}</ul>}
             </CardContent>
           </Card>
 
@@ -365,6 +367,16 @@ export function LeadDetailPage() {
         </div>
 
         <div className="space-y-6">
+          {!suppressed && (
+            <LeadAssistantCard
+              leadId={lead.id}
+              onUseAsEmail={(r) => {
+                setEditingFollowup(null)
+                setDraftPrefill({ title: r.subject ? `Email: ${r.subject}` : 'Send the drafted email', email_subject: r.subject ?? '', email_body: r.text })
+                setFollowupOpen(true)
+              }}
+            />
+          )}
           <Card>
             <CardHeader className="flex-row items-center justify-between pb-3">
               <CardTitle className="text-base">Main contact</CardTitle>
@@ -426,7 +438,7 @@ export function LeadDetailPage() {
       </div>
 
       <LostReasonDialog open={losing} onOpenChange={setLosing} onConfirm={confirmLost} loading={update.isPending} />
-      <FollowupFormDialog open={followupOpen} onOpenChange={setFollowupOpen} leadId={lead.id} contactId={lead.primary_contact_id} followup={editingFollowup} defaultEmail={contact?.email ?? lead.firm?.public_email ?? null} />
+      <FollowupFormDialog open={followupOpen} onOpenChange={setFollowupOpen} leadId={lead.id} contactId={lead.primary_contact_id} followup={editingFollowup} defaultEmail={contact?.email ?? lead.firm?.public_email ?? null} prefill={editingFollowup ? null : draftPrefill} />
       <ContactFormDialog
         open={contactOpen}
         onOpenChange={setContactOpen}

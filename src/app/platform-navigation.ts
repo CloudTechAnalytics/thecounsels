@@ -18,6 +18,8 @@ import {
   Contact,
   CalendarClock,
   SlidersHorizontal,
+  BookOpen,
+  Sparkles,
   type LucideIcon,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
@@ -59,6 +61,8 @@ export const PLATFORM_NAVIGATION: PlatformNavSection[] = [
       { label: 'Lead Pipeline', to: '/platform/growth/pipeline', icon: KanbanSquare },
       { label: 'Firms & Contacts', to: '/platform/growth/firms', icon: Contact },
       { label: 'Follow-ups', to: '/platform/growth/followups', icon: CalendarClock, badge: GrowthFollowupsNavBadge },
+      { label: 'AI Sales Assistant', to: '/platform/growth/assistant', icon: Sparkles },
+      { label: 'Knowledge Base', to: '/platform/growth/knowledge', icon: BookOpen },
       { label: 'Growth Settings', to: '/platform/growth/settings', icon: SlidersHorizontal },
     ],
   },

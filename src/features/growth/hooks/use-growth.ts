@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { growthService } from '../services/growth.service'
-import type { GrowthFollowupRow, GrowthLeadRow, OutreachConfig, ScoringConfig } from '@/shared/types/growth.types'
+import type { AiConfig, GrowthFollowupRow, GrowthLeadRow, KnowledgeDocumentRow, OutreachConfig, ScoringConfig } from '@/shared/types/growth.types'
+import type { AssistantRequest, AssistantStatus } from '../services/growth.service'
 import type { ImportRow } from '../lib/csv'
 import type { LeadFormInput } from '../types'
 
@@ -24,6 +25,11 @@ export const growthKeys = {
   people: ['growth', 'people'] as const,
   scoring: ['growth', 'scoring'] as const,
   outreach: ['growth', 'outreach'] as const,
+  knowledge: ['growth', 'knowledge'] as const,
+  knowledgeVersions: (id: string) => ['growth', 'knowledge-versions', id] as const,
+  ai: ['growth', 'ai'] as const,
+  assistantStatus: ['growth', 'assistant-status'] as const,
+  agentRuns: ['growth', 'agent-runs'] as const,
 }
 
 /** Every write can move counts on several screens — refresh the whole growth cache. */
@@ -168,6 +174,40 @@ export function useImportLeads() {
 export function useUndoImport() {
   const invalidate = useInvalidateGrowth()
   return useMutation({ mutationFn: (batchId: string) => growthService.undoImport(batchId), onSuccess: invalidate })
+}
+export const useKnowledge = () => useQuery({ queryKey: growthKeys.knowledge, queryFn: growthService.listKnowledge })
+export const useKnowledgeVersions = (id: string | undefined) =>
+  useQuery({ queryKey: growthKeys.knowledgeVersions(id ?? ''), enabled: Boolean(id), queryFn: () => growthService.listKnowledgeVersions(id!) })
+export function useSaveKnowledge() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ input, id }: { input: Partial<KnowledgeDocumentRow> & { title: string; body: string }; id?: string }) => growthService.saveKnowledge(input, id),
+    onSuccess: invalidate,
+  })
+}
+export function useDeleteKnowledge() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (id: string) => growthService.deleteKnowledge(id), onSuccess: invalidate })
+}
+export const useAiSettings = () => useQuery({ queryKey: growthKeys.ai, queryFn: growthService.getAi })
+export function useSaveAi() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (ai: AiConfig) => growthService.saveAi(ai), onSuccess: invalidate })
+}
+export const useAssistantStatus = () =>
+  useQuery({
+    queryKey: growthKeys.assistantStatus,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async () => (await growthService.askAssistant({ task: 'status' })) as unknown as AssistantStatus,
+  })
+export const useAgentRuns = () => useQuery({ queryKey: growthKeys.agentRuns, queryFn: () => growthService.listAgentRuns(30) })
+export function useAskAssistant() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (req: AssistantRequest) => growthService.askAssistant(req),
+    onSuccess: () => qc.invalidateQueries({ queryKey: growthKeys.agentRuns }),
+  })
 }
 export const useOutreach = () => useQuery({ queryKey: growthKeys.outreach, queryFn: growthService.getOutreach })
 export function useSaveOutreach() {

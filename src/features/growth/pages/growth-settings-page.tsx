@@ -11,13 +11,16 @@ import { Skeleton } from '@/shared/components/ui/skeleton'
 import { toast } from '@/shared/components/ui/sonner'
 import { errorMessage } from '@/shared/lib/errors'
 import { cn } from '@/shared/lib/utils'
-import type { GrowthSizeBand, GrowthSuppressionKind, OutreachConfig, ScoreItem, ScoringConfig } from '@/shared/types/growth.types'
+import type { AiConfig, AiProvider, GrowthSizeBand, GrowthSuppressionKind, OutreachConfig, ScoreItem, ScoringConfig } from '@/shared/types/growth.types'
+import { AssistantStatusPill } from '../components/assistant-ui'
 import {
   useAddSuppression,
   useGrowthCanAdmin,
   useImports,
   useOutreach,
   useSaveOutreach,
+  useAiSettings,
+  useSaveAi,
   usePlatformPeople,
   useRemoveSuppression,
   useSaveScoring,
@@ -222,6 +225,67 @@ function SuppressionCard({ canAdmin }: { canAdmin: boolean }) {
   )
 }
 
+const PROVIDERS: { value: AiProvider; label: string; help: string }[] = [
+  { value: 'rule_based', label: 'Rule-based (no AI)', help: 'Free and always available. Answers by quoting the Knowledge Base and filling approved templates.' },
+  { value: 'groq', label: 'Groq', help: 'Needs the GROQ_GROWTH_API_KEY secret (free tier available, with rate limits). Default model openai/gpt-oss-120b.' },
+  { value: 'gemini', label: 'Google Gemini', help: 'Needs the GEMINI_GROWTH_API_KEY secret. On the free tier Google may use what is sent to improve its products; keep "share lead details" off.' },
+  { value: 'ollama', label: 'Ollama (self-hosted)', help: 'Needs a public HTTPS address for your Ollama server. A model on your own laptop is not reachable from the live app.' },
+]
+
+function AiCard({ canAdmin }: { canAdmin: boolean }) {
+  const { data } = useAiSettings()
+  const save = useSaveAi()
+  const [a, setA] = React.useState<AiConfig | null>(null)
+  React.useEffect(() => { if (data) setA(data) }, [data])
+  if (!a) return <Skeleton className="h-48" />
+  const dirty = JSON.stringify(a) !== JSON.stringify(data)
+  const p = PROVIDERS.find((x) => x.value === a.provider)
+  return (
+    <Card>
+      <CardHeader className="space-y-2 pb-3">
+        <CardTitle className="text-base">Sales assistant engine</CardTitle>
+        <AssistantStatusPill />
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <Field label="Answer with" hint={p?.help}>
+          <Select disabled={!canAdmin} value={a.provider} onValueChange={(v) => setA({ ...a, provider: v as AiProvider })}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>{PROVIDERS.map((x) => <SelectItem key={x.value} value={x.value}>{x.label}</SelectItem>)}</SelectContent>
+          </Select>
+        </Field>
+        {a.provider !== 'rule_based' && (
+          <>
+            <Field label="Model" hint="Leave blank for the default."><Input disabled={!canAdmin} value={a.model ?? ''} onChange={(e) => setA({ ...a, model: e.target.value.trim() || null })} /></Field>
+            {a.provider === 'ollama' && (
+              <Field label="Ollama address"><Input disabled={!canAdmin} value={a.ollama_url ?? ''} onChange={(e) => setA({ ...a, ollama_url: e.target.value.trim() || null })} placeholder="https://ollama.example.com" /></Field>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="AI calls per day"><Input disabled={!canAdmin} type="number" min={1} max={5000} value={a.daily_limit} onChange={(e) => setA({ ...a, daily_limit: Math.max(1, Number(e.target.value) || 1) })} /></Field>
+              <Field label="Timeout (seconds)"><Input disabled={!canAdmin} type="number" min={3} max={45} value={Math.round(a.timeout_ms / 1000)} onChange={(e) => setA({ ...a, timeout_ms: Math.max(3, Math.min(45, Number(e.target.value) || 20)) * 1000 })} /></Field>
+            </div>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" disabled={!canAdmin} className="mt-0.5 h-4 w-4 accent-[hsl(var(--primary))]" checked={a.share_lead_details} onChange={(e) => setA({ ...a, share_lead_details: e.target.checked })} />
+              <span>
+                <span className="font-medium">Share lead details with the AI for email drafts</span>
+                <span className="block text-xs text-muted-foreground">Firm name, city, contact first name and job title, stage, pain points and recent notes. Never emails or phone numbers. Off: drafts are filled from templates without AI.</span>
+              </span>
+            </label>
+            <p className="text-xs text-muted-foreground">If the AI fails, is slow, hits the daily limit, or states a figure that is not in the Knowledge Base, the rule-based answer is used instead.</p>
+          </>
+        )}
+        {canAdmin && dirty && (
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setA(data!)}>Discard</Button>
+            <Button loading={save.isPending} onClick={async () => {
+              try { await save.mutateAsync(a); toast.success('Assistant settings saved') } catch (err) { toast.error('Could not save', { description: errorMessage(err) }) }
+            }}>Save</Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 function OutreachCard({ canAdmin }: { canAdmin: boolean }) {
   const { data } = useOutreach()
   const save = useSaveOutreach()
@@ -322,6 +386,7 @@ export function GrowthSettingsPage() {
         <ScoringCard canAdmin={canAdmin} />
         <div className="space-y-6">
           <OutreachCard canAdmin={canAdmin} />
+          <AiCard canAdmin={canAdmin} />
           <SuppressionCard canAdmin={canAdmin} />
           <ImportsCard />
         </div>

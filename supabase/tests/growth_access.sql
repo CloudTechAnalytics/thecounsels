@@ -58,6 +58,11 @@ begin
     fail := fail + 1; log := log || 'FAIL F import; ';
   exception when others then pass := pass + 1; end;
 
+  select count(*) into n from growth.knowledge_documents;
+  if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL F reads knowledge; '; end if;
+  select count(*) into n from growth.search_knowledge('price', 5);
+  if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL F searches knowledge; '; end if;
+
   -- ── A: platform admin, full workflow ────────────────────────────────────
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
 
@@ -162,6 +167,29 @@ begin
   insert into growth.contacts (full_name, email) values ('Re-import', 'ADA@zztest-chambers.example') returning id into v_lead2;
   select count(*) into n from growth.contacts where id = v_lead2 and do_not_contact_at is not null;
   if n = 1 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL suppressed re-import not flagged; '; end if;
+
+  -- knowledge base: drafts are not searchable, publishing is; edits keep history
+  insert into growth.knowledge_documents (title, category, body, status) values
+    ('ZZ test doc', 'faq', 'Zebracorn widgets are supported on every plan.', 'draft') returning id into v_lead2;
+  select count(*) into n from growth.search_knowledge('zebracorn', 5);
+  if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL draft searchable; '; end if;
+  update growth.knowledge_documents set status = 'published' where id = v_lead2;
+  select count(*) into n from growth.search_knowledge('zebracorn widgets', 5);
+  if n = 1 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL published not searchable; '; end if;
+  update growth.knowledge_documents set body = 'Zebracorn widgets are supported on Business only.' where id = v_lead2;
+  select count(*) into n from growth.knowledge_versions where document_id = v_lead2 and version = 1 and body like '%every plan%';
+  if n = 1 and (select version from growth.knowledge_documents where id = v_lead2) = 2 then pass := pass + 1;
+  else fail := fail + 1; log := log || 'FAIL knowledge version history; '; end if;
+  -- the assistant log cannot be written or forged by staff
+  begin
+    insert into growth.agent_runs (task, provider, status) values ('answer', 'groq', 'ok');
+    fail := fail + 1; log := log || 'FAIL staff wrote agent_runs; ';
+  exception when others then pass := pass + 1; end;
+  -- auto-send claim function is not callable by staff
+  begin
+    perform growth.claim_due_emails(5);
+    fail := fail + 1; log := log || 'FAIL staff called claim_due_emails; ';
+  exception when insufficient_privilege then pass := pass + 1; end;
 
   -- settings: weights must total 100
   begin
