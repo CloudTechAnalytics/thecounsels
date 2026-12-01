@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { format, formatDistanceToNow } from 'date-fns'
-import { CheckCircle2, MessagesSquare, RotateCcw } from 'lucide-react'
+import { CheckCircle2, MessagesSquare, RotateCcw, Trash2 } from 'lucide-react'
 import { useAuth } from '@/features/auth/context/auth-provider'
 import { PageHeader } from '@/shared/components/page-header'
 import { EmptyState } from '@/shared/components/empty-state'
@@ -13,7 +13,8 @@ import { toast } from '@/shared/components/ui/sonner'
 import { errorMessage } from '@/shared/lib/errors'
 import { cn } from '@/shared/lib/utils'
 import type { WebchatSessionRow } from '@/shared/types/growth.types'
-import { useSetWebchatStatus, useWebchatConfig, useWebchatMessages, useWebchats } from '../hooks/use-growth'
+import { useDeleteWebchat, useGrowthCanAdmin, useSetWebchatStatus, useWebchatConfig, useWebchatMessages, useWebchats } from '../hooks/use-growth'
+import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { Segmented } from '../components/growth-ui'
 
 const STATUS: Record<WebchatSessionRow['status'], { label: string; variant: BadgeProps['variant'] }> = {
@@ -30,6 +31,9 @@ export function ConversationsPage() {
   const { data: chats = [], isLoading, error } = useWebchats()
   const { data: config } = useWebchatConfig()
   const setStatus = useSetWebchatStatus()
+  const del = useDeleteWebchat()
+  const { data: canAdmin } = useGrowthCanAdmin()
+  const [deleting, setDeleting] = React.useState(false)
   const [filter, setFilter] = React.useState<Filter>('attention')
   const selected = params.get('chat')
   const { data: messages = [], isLoading: loadingMsgs } = useWebchatMessages(selected ?? undefined)
@@ -135,6 +139,11 @@ export function ConversationsPage() {
                     ) : (
                       <Button size="sm" onClick={() => change('closed', 'Marked as handled')}><CheckCircle2 className="h-4 w-4" /> Mark handled</Button>
                     )}
+                    {canAdmin && (
+                      <Button size="icon" variant="ghost" className="h-9 w-9" aria-label="Delete conversation" title="Delete conversation" onClick={() => setDeleting(true)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 </div>
                 <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
@@ -162,6 +171,29 @@ export function ConversationsPage() {
           </Card>
         </div>
       )}
+
+      <ConfirmDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title="Delete this conversation?"
+        description={current?.lead_id
+          ? 'The chat and its messages are deleted. The lead stays, and so does the copy of the chat on its history.'
+          : 'The chat and its messages are deleted permanently.'}
+        confirmLabel="Delete"
+        destructive
+        loading={del.isPending}
+        onConfirm={async () => {
+          if (!current) return
+          try {
+            await del.mutateAsync(current.id)
+            setDeleting(false)
+            setParams({}, { replace: true })
+            toast.success('Conversation deleted')
+          } catch (err) {
+            toast.error('Could not delete', { description: errorMessage(err) })
+          }
+        }}
+      />
     </div>
   )
 }

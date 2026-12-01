@@ -237,6 +237,10 @@ export function useSetWebchatStatus() {
     onSuccess: invalidate,
   })
 }
+export function useDeleteWebchat() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (id: string) => growthService.deleteWebchat(id), onSuccess: invalidate })
+}
 export const useWebchatConfig = () => useQuery({ queryKey: growthKeys.webchatConfig, queryFn: growthService.getWebchatConfig })
 export function useSaveWebchatConfig() {
   const invalidate = useInvalidateGrowth()

@@ -481,6 +481,12 @@ export const growthService = {
     if (error) throw error
   },
 
+  async deleteWebchat(id: string): Promise<void> {
+    const { error, count } = await g().from('webchat_sessions').delete({ count: 'exact' }).eq('id', id)
+    if (error) throw error
+    if (!count) throw new Error('Only a platform owner or administrator can delete a conversation.')
+  },
+
   async getWebchatConfig(): Promise<WebchatConfig> {
     const { data, error } = await g().from('settings').select('webchat').single()
     if (error) throw error
