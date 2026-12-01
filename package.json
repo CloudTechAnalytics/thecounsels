@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "lint": "eslint .",
-    "db:types": "supabase gen types typescript --local > src/shared/types/database.types.ts"
+    "db:types": "supabase gen types typescript --local > src/shared/types/database.types.ts",
+    "test": "vitest run --dir src"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
@@ -55,5 +56,8 @@
     "vite": "^6.0.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.7"
   }
 }

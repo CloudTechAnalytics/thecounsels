@@ -7,6 +7,8 @@
  * which runs `supabase gen types typescript --local`.
  */
 
+import type { GrowthSchema } from './growth.types'
+
 export type Json =
   | string
   | number
@@ -3797,6 +3799,8 @@ export interface Database {
     }
     CompositeTypes: { [_ in never]: never }
   }
+  /** CloudTech's internal sales CRM (Counsel Growth AI) — migrations 0212+. */
+  growth: GrowthSchema
 }
 
 // Convenience row aliases

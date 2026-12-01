@@ -1,0 +1,354 @@
+/**
+ * Data access for Counsel Growth AI (schema `growth`). Platform staff only —
+ * RLS (growth.has_access) is the real gate; nothing here trusts the client.
+ */
+import { supabase } from '@/shared/lib/supabase'
+import type { Json } from '@/shared/types/database.types'
+import type {
+  GrowthActivityRow,
+  GrowthConsentRow,
+  GrowthContactRow,
+  GrowthFirmRow,
+  GrowthFollowupRow,
+  GrowthImportBatchRow,
+  GrowthLeadRow,
+  GrowthManualActivityType,
+  GrowthOverview,
+  GrowthSuppressionKind,
+  GrowthSuppressionRow,
+  ImportResult,
+  ScoringConfig,
+  UnlinkedSignup,
+} from '@/shared/types/growth.types'
+import type { ImportRow } from '../lib/csv'
+import type {
+  ContactWithFirm,
+  FollowupWithRefs,
+  LeadFormInput,
+  LeadWithRefs,
+  LinkedSubscription,
+  PlanOption,
+  PlatformPerson,
+} from '../types'
+
+const g = () => supabase.schema('growth')
+
+const LEAD_SELECT =
+  '*, firm:firms(id, name, country, city, size_band, domain, organization_id, firm_type), contact:contacts!leads_primary_contact_id_fkey(id, full_name, job_title, email, phone, is_decision_maker, email_verified, phone_verified, do_not_contact_at)'
+
+/** PostgREST caps a response at 1,000 rows — page through to get everything. */
+async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
+  const size = 1000
+  const out: T[] = []
+  for (let from = 0; ; from += size) {
+    const { data, error } = await page(from, from + size - 1)
+    if (error) throw error
+    const rows = (data ?? []) as T[]
+    out.push(...rows)
+    if (rows.length < size) return out
+  }
+}
+
+function clean<T extends Record<string, unknown>>(obj: T): T {
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === undefined) continue
+    out[k] = typeof v === 'string' ? (v.trim() === '' ? null : v.trim()) : v
+  }
+  return out as T
+}
+
+export const growthService = {
+  // ── Access ────────────────────────────────────────────────────────────────
+  async canAdmin(): Promise<boolean> {
+    const { data, error } = await g().rpc('can_admin')
+    if (error) throw error
+    return Boolean(data)
+  },
+
+  // ── Leads ─────────────────────────────────────────────────────────────────
+  listLeads(): Promise<LeadWithRefs[]> {
+    return fetchAll<LeadWithRefs>((from, to) =>
+      g().from('leads').select(LEAD_SELECT).order('updated_at', { ascending: false }).range(from, to),
+    )
+  },
+
+  async getLead(id: string): Promise<LeadWithRefs | null> {
+    const { data, error } = await g().from('leads').select(LEAD_SELECT).eq('id', id).maybeSingle()
+    if (error) throw error
+    return data as unknown as LeadWithRefs | null
+  },
+
+  async createLead(input: LeadFormInput): Promise<string> {
+    const { data, error } = await g().rpc('create_lead', {
+      p_firm: clean(input.firm) as Json,
+      p_contact: input.contact ? (clean(input.contact) as Json) : null,
+      p_lead: clean(input.lead) as Json,
+    })
+    if (error) throw error
+    return data as string
+  },
+
+  async updateLead(id: string, patch: Partial<GrowthLeadRow>): Promise<void> {
+    const { error } = await g().from('leads').update(clean(patch)).eq('id', id)
+    if (error) throw error
+  },
+
+  async deleteLead(id: string): Promise<void> {
+    const { error, count } = await g().from('leads').delete({ count: 'exact' }).eq('id', id)
+    if (error) throw error
+    if (!count) throw new Error('Only a platform owner or administrator can delete a lead.')
+  },
+
+  // ── Firms ─────────────────────────────────────────────────────────────────
+  listFirms(): Promise<GrowthFirmRow[]> {
+    return fetchAll<GrowthFirmRow>((from, to) => g().from('firms').select('*').order('name').range(from, to))
+  },
+
+  async getFirm(id: string): Promise<GrowthFirmRow | null> {
+    const { data, error } = await g().from('firms').select('*').eq('id', id).maybeSingle()
+    if (error) throw error
+    return data as GrowthFirmRow | null
+  },
+
+  async saveFirm(input: Partial<Omit<GrowthFirmRow, 'normalized_name'>> & { name: string }, id?: string): Promise<string> {
+    const payload = clean(input)
+    if (id) {
+      const { error } = await g().from('firms').update(payload).eq('id', id)
+      if (error) throw error
+      return id
+    }
+    const { data, error } = await g().from('firms').insert(payload).select('id').single()
+    if (error) throw error
+    return data.id
+  },
+
+  async deleteFirm(id: string): Promise<void> {
+    const { error, count } = await g().from('firms').delete({ count: 'exact' }).eq('id', id)
+    if (error) throw error
+    if (!count) throw new Error('Only a platform owner or administrator can delete a firm.')
+  },
+
+  // ── Contacts ──────────────────────────────────────────────────────────────
+  listContacts(firmId?: string): Promise<ContactWithFirm[]> {
+    return fetchAll<ContactWithFirm>((from, to) => {
+      let q = g().from('contacts').select('*, firm:firms(id, name)').order('full_name').range(from, to)
+      if (firmId) q = q.eq('firm_id', firmId)
+      return q
+    })
+  },
+
+  async saveContact(input: Partial<GrowthContactRow> & { full_name: string }, id?: string): Promise<string> {
+    const payload = clean(input)
+    if (id) {
+      const { error } = await g().from('contacts').update(payload).eq('id', id)
+      if (error) throw error
+      return id
+    }
+    const { data, error } = await g().from('contacts').insert(payload).select('id').single()
+    if (error) throw error
+    return data.id
+  },
+
+  async deleteContact(id: string): Promise<void> {
+    const { error, count } = await g().from('contacts').delete({ count: 'exact' }).eq('id', id)
+    if (error) throw error
+    if (!count) throw new Error('Only a platform owner or administrator can delete a contact.')
+  },
+
+  // ── Activities ────────────────────────────────────────────────────────────
+  async listActivities(filter: { leadId?: string; firmId?: string }): Promise<GrowthActivityRow[]> {
+    let q = g().from('activities').select('*').order('occurred_at', { ascending: false }).limit(300)
+    if (filter.leadId) q = q.eq('lead_id', filter.leadId)
+    if (filter.firmId) q = q.eq('firm_id', filter.firmId)
+    const { data, error } = await q
+    if (error) throw error
+    return (data ?? []) as GrowthActivityRow[]
+  },
+
+  async logActivity(input: {
+    lead_id: string | null
+    firm_id?: string | null
+    contact_id?: string | null
+    type: GrowthManualActivityType
+    direction?: 'outbound' | 'inbound' | null
+    body: string
+    occurred_at?: string
+    actor_id: string
+  }): Promise<void> {
+    const { error } = await g().from('activities').insert(clean(input))
+    if (error) throw error
+  },
+
+  // ── Follow-ups ────────────────────────────────────────────────────────────
+  listFollowups(filter: { leadId?: string } = {}): Promise<FollowupWithRefs[]> {
+    return fetchAll<FollowupWithRefs>((from, to) => {
+      let q = g()
+        .from('followups')
+        .select('*, lead:leads(id, stage, firm:firms(id, name)), contact:contacts(id, full_name)')
+        .order('due_at')
+        .range(from, to)
+      if (filter.leadId) q = q.eq('lead_id', filter.leadId)
+      return q
+    })
+  },
+
+  async saveFollowup(input: Partial<GrowthFollowupRow> & { lead_id: string; title: string; due_at: string }, id?: string): Promise<void> {
+    const payload = clean(input)
+    const { error } = id ? await g().from('followups').update(payload).eq('id', id) : await g().from('followups').insert(payload)
+    if (error) throw error
+  },
+
+  async setFollowupStatus(id: string, status: GrowthFollowupRow['status'], outcome?: string): Promise<void> {
+    const { error } = await g().from('followups').update(clean({ status, outcome })).eq('id', id)
+    if (error) throw error
+  },
+
+  async deleteFollowup(id: string): Promise<void> {
+    const { error } = await g().from('followups').delete().eq('id', id)
+    if (error) throw error
+  },
+
+  // ── Consent & suppression ─────────────────────────────────────────────────
+  async listSuppressions(): Promise<GrowthSuppressionRow[]> {
+    const { data, error } = await g().from('suppressions').select('*').order('created_at', { ascending: false })
+    if (error) throw error
+    return (data ?? []) as GrowthSuppressionRow[]
+  },
+
+  async addSuppression(kind: GrowthSuppressionKind, value: string, reason?: string): Promise<void> {
+    const { error } = await g().from('suppressions').insert(clean({ kind, value, reason }))
+    if (error) throw error
+  },
+
+  async removeSuppression(id: string): Promise<void> {
+    const { error, count } = await g().from('suppressions').delete({ count: 'exact' }).eq('id', id)
+    if (error) throw error
+    if (!count) throw new Error('Only a platform owner or administrator can remove a suppression.')
+  },
+
+  async listConsents(contactId: string): Promise<GrowthConsentRow[]> {
+    const { data, error } = await g().from('contact_consents').select('*').eq('contact_id', contactId).order('captured_at', { ascending: false })
+    if (error) throw error
+    return (data ?? []) as GrowthConsentRow[]
+  },
+
+  async recordConsent(input: Pick<GrowthConsentRow, 'contact_id' | 'channel' | 'basis' | 'status'> & { source?: string; evidence?: string; captured_by: string }): Promise<void> {
+    const { error } = await g().from('contact_consents').insert(clean(input))
+    if (error) throw error
+  },
+
+  async setDoNotContact(contactId: string, reason?: string): Promise<void> {
+    const { error } = await g().rpc('set_do_not_contact', { p_contact: contactId, p_reason: reason?.trim() || null })
+    if (error) throw error
+  },
+
+  async clearDoNotContact(contactId: string): Promise<void> {
+    const { error } = await g().rpc('clear_do_not_contact', { p_contact: contactId })
+    if (error) throw error
+  },
+
+  // ── Import ────────────────────────────────────────────────────────────────
+  async importLeads(rows: ImportRow[], fileName: string, ownerId: string | null): Promise<ImportResult> {
+    const { data, error } = await g().rpc('import_leads', { p_rows: rows as unknown as Json, p_file_name: fileName, p_owner: ownerId })
+    if (error) throw error
+    return data as unknown as ImportResult
+  },
+
+  async undoImport(batchId: string): Promise<{ leads: number; contacts: number; firms: number }> {
+    const { data, error } = await g().rpc('undo_import', { p_batch: batchId })
+    if (error) throw error
+    return data as unknown as { leads: number; contacts: number; firms: number }
+  },
+
+  async listImports(): Promise<GrowthImportBatchRow[]> {
+    const { data, error } = await g().from('import_batches').select('*').order('created_at', { ascending: false }).limit(20)
+    if (error) throw error
+    return (data ?? []) as GrowthImportBatchRow[]
+  },
+
+  // ── Overview & signups ────────────────────────────────────────────────────
+  async overview(params: { from: Date; to: Date; owner: string | null; source: string | null }): Promise<GrowthOverview> {
+    const { data, error } = await g().rpc('overview', {
+      p_from: params.from.toISOString(),
+      p_to: params.to.toISOString(),
+      p_owner: params.owner,
+      p_source: params.source,
+    })
+    if (error) throw error
+    return data as unknown as GrowthOverview
+  },
+
+  async unlinkedSignups(): Promise<UnlinkedSignup[]> {
+    const { data, error } = await g().rpc('unlinked_signups', { p_limit: 50 })
+    if (error) throw error
+    return (data ?? []) as UnlinkedSignup[]
+  },
+
+  /** Current subscription for each linked organisation (public tables, platform-admin readable). */
+  async subscriptionsFor(orgIds: string[]): Promise<LinkedSubscription[]> {
+    if (orgIds.length === 0) return []
+    const { data, error } = await supabase
+      .from('subscriptions')
+      .select('organization_id, status, trial_ends_at, plan:plans(name)')
+      .in('organization_id', orgIds)
+    if (error) throw error
+    return ((data ?? []) as unknown as { organization_id: string; status: string; trial_ends_at: string | null; plan: { name: string } | null }[]).map(
+      (s) => ({ organization_id: s.organization_id, status: s.status, trial_ends_at: s.trial_ends_at, plan_name: s.plan?.name ?? null }),
+    )
+  },
+
+  async searchOrganizations(term: string): Promise<{ id: string; name: string; created_at: string }[]> {
+    const { data, error } = await supabase
+      .from('organizations')
+      .select('id, name, created_at')
+      .is('deleted_at', null)
+      .ilike('name', `%${term.replace(/[%_]/g, '')}%`)
+      .order('created_at', { ascending: false })
+      .limit(20)
+    if (error) throw error
+    return (data ?? []) as { id: string; name: string; created_at: string }[]
+  },
+
+  // ── Reference data ────────────────────────────────────────────────────────
+  async listPlans(): Promise<PlanOption[]> {
+    const { data, error } = await supabase
+      .from('plans')
+      .select('id, key, name, max_users, is_active, prices:plan_prices(currency, price_monthly)')
+      .eq('is_active', true)
+    if (error) throw error
+    type Raw = { id: string; key: string; name: string; max_users: number | null; prices: { currency: string; price_monthly: number }[] | null }
+    return ((data ?? []) as unknown as Raw[])
+      .map((p) => ({
+        id: p.id,
+        key: p.key,
+        name: p.name,
+        max_users: p.max_users,
+        price_monthly: p.prices?.find((x) => x.currency === 'NGN')?.price_monthly != null ? Number(p.prices.find((x) => x.currency === 'NGN')!.price_monthly) : null,
+      }))
+      .sort((a, b) => (a.price_monthly ?? Infinity) - (b.price_monthly ?? Infinity))
+  },
+
+  async listPlatformPeople(): Promise<PlatformPerson[]> {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, full_name, email, platform_role')
+      .eq('is_platform_admin', true)
+      .order('full_name')
+    if (error) throw error
+    return (data ?? []) as unknown as PlatformPerson[]
+  },
+
+  // ── Settings ──────────────────────────────────────────────────────────────
+  async getScoring(): Promise<{ scoring: ScoringConfig; updated_at: string }> {
+    const { data, error } = await g().from('settings').select('scoring, updated_at').single()
+    if (error) throw error
+    return data as unknown as { scoring: ScoringConfig; updated_at: string }
+  },
+
+  async saveScoring(scoring: ScoringConfig): Promise<void> {
+    const { error, count } = await g().from('settings').update({ scoring }, { count: 'exact' }).eq('id', true)
+    if (error) throw error
+    if (!count) throw new Error('Only a platform owner or administrator can change scoring.')
+  },
+}

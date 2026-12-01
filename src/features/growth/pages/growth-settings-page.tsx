@@ -1,0 +1,276 @@
+import * as React from 'react'
+import { format } from 'date-fns'
+import { Plus, Trash2, Undo2 } from 'lucide-react'
+import { PageHeader } from '@/shared/components/page-header'
+import { Badge } from '@/shared/components/ui/badge'
+import { Button } from '@/shared/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
+import { Input } from '@/shared/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/components/ui/select'
+import { Skeleton } from '@/shared/components/ui/skeleton'
+import { toast } from '@/shared/components/ui/sonner'
+import { errorMessage } from '@/shared/lib/errors'
+import { cn } from '@/shared/lib/utils'
+import type { GrowthSizeBand, GrowthSuppressionKind, ScoreItem, ScoringConfig } from '@/shared/types/growth.types'
+import {
+  useAddSuppression,
+  useGrowthCanAdmin,
+  useImports,
+  usePlatformPeople,
+  useRemoveSuppression,
+  useSaveScoring,
+  useScoring,
+  useSuppressions,
+  useUndoImport,
+} from '../hooks/use-growth'
+import { COUNTRY_CODES, SIZE_BANDS, SIZE_LABEL, countryName } from '../lib/constants'
+import { Field, personName } from '../components/growth-ui'
+
+const FACTORS: { key: ScoreItem['key']; label: string; help: string }[] = [
+  { key: 'firm_fit', label: 'Target law firm fit', help: 'A law firm or chambers (60%) in a target country (40%).' },
+  { key: 'size_fit', label: 'Firm size fit', help: 'Full points for ideal sizes, half for partial.' },
+  { key: 'pain', label: 'Demonstrated operational pain', help: 'One recorded pain point earns 60%, two or more earn all.' },
+  { key: 'decision_maker', label: 'Decision-maker identified', help: 'Someone at the firm is marked as a decision-maker.' },
+  { key: 'verified_contact', label: 'Verified contact details', help: 'Verified email or phone; unverified details earn 30%.' },
+  { key: 'interest', label: 'Demonstrated interest', help: 'Aware 25% · replied 50% · asked to meet 75% · demo/trial 100%.' },
+]
+
+function ScoringCard({ canAdmin }: { canAdmin: boolean }) {
+  const { data, isLoading } = useScoring()
+  const save = useSaveScoring()
+  const [cfg, setCfg] = React.useState<ScoringConfig | null>(null)
+  const [newCountry, setNewCountry] = React.useState('')
+  React.useEffect(() => {
+    if (data) setCfg(data.scoring)
+  }, [data])
+
+  if (isLoading || !cfg) return <Skeleton className="h-96" />
+  const total = Object.values(cfg.weights).reduce((a, b) => a + (Number(b) || 0), 0)
+  const dirty = JSON.stringify(cfg) !== JSON.stringify(data?.scoring)
+
+  const toggleSize = (list: 'ideal_sizes' | 'partial_sizes', s: GrowthSizeBand) => {
+    const other = list === 'ideal_sizes' ? 'partial_sizes' : 'ideal_sizes'
+    const on = cfg[list].includes(s)
+    setCfg({ ...cfg, [list]: on ? cfg[list].filter((x) => x !== s) : [...cfg[list], s], [other]: cfg[other].filter((x) => x !== s) })
+  }
+
+  const submit = async () => {
+    if (total !== 100) return toast.error('Weights must add up to 100')
+    try {
+      await save.mutateAsync(cfg)
+      toast.success('Scoring saved — every lead has been re-scored')
+    } catch (err) {
+      toast.error('Could not save', { description: errorMessage(err) })
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">Lead scoring</CardTitle>
+        <p className="text-xs text-muted-foreground">
+          Version {cfg.version}{data?.updated_at ? ` · changed ${format(new Date(data.updated_at), 'd MMM yyyy')}` : ''}. Saving re-scores every lead. The score measures fit and engagement — not buying intent.
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <div className="space-y-3">
+          {FACTORS.map((f) => (
+            <div key={f.key} className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{f.label}</p>
+                <p className="text-xs text-muted-foreground">{f.help}</p>
+              </div>
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                className="w-20 text-right tabular-nums"
+                disabled={!canAdmin}
+                value={cfg.weights[f.key]}
+                onChange={(e) => setCfg({ ...cfg, weights: { ...cfg.weights, [f.key]: Math.max(0, Math.min(100, Number(e.target.value) || 0)) } })}
+              />
+            </div>
+          ))}
+          <p className={cn('text-right text-sm font-medium tabular-nums', total === 100 ? 'text-success' : 'text-destructive')}>Total {total} / 100</p>
+        </div>
+
+        <Field label="Target countries" hint="Firms here get the full country share of 'Target law firm fit'.">
+          <div className="flex flex-wrap gap-1.5">
+            {cfg.target_countries.map((c) => (
+              <Badge key={c} variant="secondary" className="gap-1">
+                {countryName(c)}
+                {canAdmin && <button type="button" aria-label={`Remove ${countryName(c)}`} onClick={() => setCfg({ ...cfg, target_countries: cfg.target_countries.filter((x) => x !== c) })}>×</button>}
+              </Badge>
+            ))}
+          </div>
+          {canAdmin && (
+            <div className="flex max-w-sm gap-2">
+              <Select value={newCountry} onValueChange={setNewCountry}>
+                <SelectTrigger><SelectValue placeholder="Add a country" /></SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {COUNTRY_CODES.filter((c) => !cfg.target_countries.includes(c)).map((c) => <SelectItem key={c} value={c}>{countryName(c)}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Button variant="outline" disabled={!newCountry} onClick={() => { setCfg({ ...cfg, target_countries: [...cfg.target_countries, newCountry] }); setNewCountry('') }}>Add</Button>
+            </div>
+          )}
+        </Field>
+
+        <Field label="Firm sizes" hint="Ideal sizes earn full 'Firm size fit' points, partial sizes earn half.">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {SIZE_BANDS.map((s) => (
+              <div key={s} className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
+                <span>{SIZE_LABEL[s]}</span>
+                <span className="flex gap-1">
+                  {(['ideal_sizes', 'partial_sizes'] as const).map((list) => (
+                    <button
+                      key={list}
+                      type="button"
+                      disabled={!canAdmin}
+                      onClick={() => toggleSize(list, s)}
+                      className={cn('rounded px-2 py-0.5 text-xs', cfg[list].includes(s) ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground', !canAdmin && 'cursor-default')}
+                    >
+                      {list === 'ideal_sizes' ? 'Ideal' : 'Partial'}
+                    </button>
+                  ))}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Field>
+
+        {canAdmin ? (
+          <div className="flex justify-end gap-2">
+            {dirty && <Button variant="ghost" onClick={() => setCfg(data!.scoring)}>Discard</Button>}
+            <Button disabled={!dirty || total !== 100} loading={save.isPending} onClick={submit}>Save scoring</Button>
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">Only a platform owner or administrator can change scoring.</p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function SuppressionCard({ canAdmin }: { canAdmin: boolean }) {
+  const { data = [], isLoading } = useSuppressions()
+  const add = useAddSuppression()
+  const remove = useRemoveSuppression()
+  const [kind, setKind] = React.useState<GrowthSuppressionKind>('email')
+  const [value, setValue] = React.useState('')
+  const [reason, setReason] = React.useState('')
+  const submit = async () => {
+    if (value.trim().length < 3) return toast.error('Enter an email, phone number or domain')
+    try {
+      await add.mutateAsync({ kind, value: value.trim(), reason: reason.trim() || undefined })
+      setValue('')
+      setReason('')
+      toast.success('Added to the do-not-contact list')
+    } catch (err) {
+      toast.error('Could not add', { description: String(errorMessage(err)).includes('duplicate') ? 'Already on the list.' : errorMessage(err) })
+    }
+  }
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">Do-not-contact list</CardTitle>
+        <p className="text-xs text-muted-foreground">Kept even if the contact or lead is deleted, so a later import cannot make them contactable again.</p>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex flex-wrap gap-2">
+          <Select value={kind} onValueChange={(v) => setKind(v as GrowthSuppressionKind)}>
+            <SelectTrigger className="w-28"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="email">Email</SelectItem>
+              <SelectItem value="phone">Phone</SelectItem>
+              <SelectItem value="domain">Domain</SelectItem>
+            </SelectContent>
+          </Select>
+          <Input className="min-w-40 flex-1" value={value} onChange={(e) => setValue(e.target.value)} placeholder={kind === 'domain' ? 'firm.com' : kind === 'phone' ? '+234…' : 'name@firm.com'} />
+          <Input className="min-w-40 flex-1" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (optional)" />
+          <Button variant="outline" onClick={submit} loading={add.isPending}><Plus className="h-4 w-4" /> Add</Button>
+        </div>
+        {isLoading ? (
+          <Skeleton className="h-20" />
+        ) : data.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No email, phone or domain is suppressed yet. (People with no email or phone show their do-not-contact flag on the contact itself.)</p>
+        ) : (
+          <ul className="divide-y rounded-md border">
+            {data.map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+                <span className="min-w-0">
+                  <Badge variant="muted" className="mr-2">{s.kind}</Badge>
+                  {s.value}
+                  {s.reason && <span className="ml-2 text-xs text-muted-foreground">{s.reason}</span>}
+                </span>
+                <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                  {format(new Date(s.created_at), 'd MMM yyyy')}
+                  {canAdmin && (
+                    <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Remove" onClick={async () => {
+                      try { await remove.mutateAsync(s.id); toast.success('Removed') } catch (err) { toast.error('Could not remove', { description: errorMessage(err) }) }
+                    }}><Trash2 className="h-4 w-4" /></Button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function ImportsCard() {
+  const { data = [], isLoading } = useImports()
+  const { data: people = [] } = usePlatformPeople()
+  const undo = useUndoImport()
+  const byId = new Map(people.map((p) => [p.id, p]))
+  return (
+    <Card>
+      <CardHeader className="pb-3"><CardTitle className="text-base">Recent imports</CardTitle></CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <Skeleton className="h-20" />
+        ) : data.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No imports yet.</p>
+        ) : (
+          <ul className="divide-y">
+            {data.map((b) => (
+              <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+                <span>
+                  <span className="font-medium">{b.file_name ?? 'Import'}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {format(new Date(b.created_at), 'd MMM yyyy, HH:mm')} · {personName(b.created_by ? byId.get(b.created_by) : null)} · {b.created_count} new, {b.merged_count} merged, {b.skipped_count} skipped
+                  </span>
+                </span>
+                {b.undone_at ? (
+                  <Badge variant="muted">Undone</Badge>
+                ) : (
+                  <Button size="sm" variant="ghost" loading={undo.isPending} onClick={async () => {
+                    try { const r = await undo.mutateAsync(b.id); toast.success('Import undone', { description: `Removed ${r.leads} leads, ${r.contacts} contacts, ${r.firms} firms.` }) } catch (err) { toast.error('Could not undo', { description: errorMessage(err) }) }
+                  }}><Undo2 className="h-4 w-4" /> Undo</Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+export function GrowthSettingsPage() {
+  const { data: canAdmin = false } = useGrowthCanAdmin()
+  return (
+    <div>
+      <PageHeader title="Growth Settings" description="How leads are scored, who must never be contacted, and import history." />
+      <div className="grid gap-6 xl:grid-cols-2">
+        <ScoringCard canAdmin={canAdmin} />
+        <div className="space-y-6">
+          <SuppressionCard canAdmin={canAdmin} />
+          <ImportsCard />
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -117,6 +117,13 @@ import { MessageFirmPage } from '@/features/platform/pages/message-firm-page'
 import { PlatformConversationPage } from '@/features/platform/pages/conversation-page'
 import { SupportInboxPage } from '@/features/support/pages/support-inbox-page'
 import { SystemHealthPage } from '@/features/platform/pages/system-health-page'
+import { GrowthOverviewPage } from '@/features/growth/pages/growth-overview-page'
+import { PipelinePage } from '@/features/growth/pages/pipeline-page'
+import { LeadDetailPage } from '@/features/growth/pages/lead-detail-page'
+import { FirmsPage } from '@/features/growth/pages/firms-page'
+import { FirmDetailPage } from '@/features/growth/pages/firm-detail-page'
+import { FollowupsPage } from '@/features/growth/pages/followups-page'
+import { GrowthSettingsPage } from '@/features/growth/pages/growth-settings-page'
 
 const withPermission = (
   node: React.ReactNode,
@@ -261,6 +268,14 @@ export const router = createBrowserRouter([
                   { path: 'plans', element: <PlansPage /> },
                   { path: 'users', element: <PlatformUsersPage /> },
                   { path: 'settings', element: <PlatformSettingsPage /> },
+                  // Counsel Growth AI (internal sales CRM) — platform staff only.
+                  { path: 'growth', element: <GrowthOverviewPage /> },
+                  { path: 'growth/pipeline', element: <PipelinePage /> },
+                  { path: 'growth/leads/:id', element: <LeadDetailPage /> },
+                  { path: 'growth/firms', element: <FirmsPage /> },
+                  { path: 'growth/firms/:id', element: <FirmDetailPage /> },
+                  { path: 'growth/followups', element: <FollowupsPage /> },
+                  { path: 'growth/settings', element: <GrowthSettingsPage /> },
                 ],
               },
             ],

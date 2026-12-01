@@ -1,0 +1,369 @@
+/**
+ * Types for the `growth` schema (Counsel Growth AI — CloudTech's internal
+ * sales CRM). Hand-written to match supabase/migrations/0212–0213.
+ *
+ * Rules that keep supabase-js typing working (see database.types.ts):
+ *   - `type` aliases only, never `interface`, in Row/Insert/Update;
+ *   - empty Views/CompositeTypes as `{ [_ in never]: never }`;
+ *   - Relationships filled in for every embed we use.
+ */
+import type { Json } from './database.types'
+
+export type GrowthStage =
+  | 'new'
+  | 'researched'
+  | 'qualified'
+  | 'contacted'
+  | 'engaged'
+  | 'demo_booked'
+  | 'trial'
+  | 'negotiation'
+  | 'customer'
+  | 'lost'
+  | 'disqualified'
+export type GrowthFirmType = 'law_firm' | 'chambers' | 'legal_department' | 'other'
+export type GrowthSizeBand = 'solo' | '2-5' | '6-15' | '16-50' | '51-200' | '200+'
+export type GrowthConfidence = 'low' | 'medium' | 'high'
+export type GrowthLostReason = 'no_response' | 'no_budget' | 'chose_competitor' | 'not_a_fit' | 'timing' | 'unreachable' | 'other'
+export type GrowthSource =
+  | 'website'
+  | 'signup'
+  | 'referral'
+  | 'linkedin'
+  | 'instagram'
+  | 'facebook'
+  | 'cold_email'
+  | 'inbound_email'
+  | 'whatsapp'
+  | 'phone'
+  | 'event'
+  | 'import'
+  | 'other'
+export type GrowthInterest = 'none' | 'aware' | 'replied' | 'meeting_requested' | 'demo_or_trial'
+export type GrowthActivityType =
+  | 'note'
+  | 'call'
+  | 'email'
+  | 'linkedin'
+  | 'whatsapp'
+  | 'meeting'
+  | 'other'
+  | 'created'
+  | 'stage_change'
+  | 'assignment'
+  | 'linked_signup'
+  | 'followup_done'
+  | 'imported'
+  | 'do_not_contact'
+  | 'consent'
+export type GrowthManualActivityType = 'note' | 'call' | 'email' | 'linkedin' | 'whatsapp' | 'meeting' | 'other'
+export type GrowthChannel = 'email' | 'phone' | 'whatsapp' | 'linkedin' | 'meeting' | 'other'
+export type GrowthPriority = 'low' | 'medium' | 'high' | 'urgent'
+export type GrowthFollowupStatus = 'pending' | 'done' | 'skipped' | 'cancelled'
+export type GrowthConsentChannel = 'email' | 'phone' | 'whatsapp' | 'linkedin' | 'sms' | 'any'
+export type GrowthConsentBasis = 'consent' | 'legitimate_interest' | 'existing_relationship'
+export type GrowthSuppressionKind = 'email' | 'phone' | 'domain'
+
+export type ScoreItem = {
+  key: 'firm_fit' | 'size_fit' | 'pain' | 'decision_maker' | 'verified_contact' | 'interest'
+  label: string
+  points: number
+  max: number
+  reason: string
+}
+
+export type ScoringConfig = {
+  version: number
+  weights: Record<ScoreItem['key'], number>
+  target_countries: string[]
+  ideal_sizes: GrowthSizeBand[]
+  partial_sizes: GrowthSizeBand[]
+}
+
+type Audit = {
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type GrowthFirmRow = Audit & {
+  id: string
+  name: string
+  normalized_name: string | null
+  firm_type: GrowthFirmType
+  website: string | null
+  domain: string | null
+  country: string | null
+  city: string | null
+  address: string | null
+  size_band: GrowthSizeBand | null
+  lawyer_count: number | null
+  lawyer_count_verified: boolean
+  practice_areas: string[]
+  public_email: string | null
+  public_phone: string | null
+  linkedin_url: string | null
+  research_source: string | null
+  researched_at: string | null
+  research_confidence: GrowthConfidence | null
+  notes: string | null
+  organization_id: string | null
+  import_batch_id: string | null
+  archived_at: string | null
+}
+
+export type GrowthContactRow = Audit & {
+  id: string
+  firm_id: string | null
+  full_name: string
+  job_title: string | null
+  is_decision_maker: boolean
+  email: string | null
+  email_verified: boolean
+  phone: string | null
+  phone_verified: boolean
+  linkedin_url: string | null
+  country: string | null
+  city: string | null
+  source: string | null
+  notes: string | null
+  do_not_contact_at: string | null
+  do_not_contact_reason: string | null
+  import_batch_id: string | null
+  archived_at: string | null
+}
+
+export type GrowthLeadRow = Audit & {
+  id: string
+  firm_id: string
+  primary_contact_id: string | null
+  stage: GrowthStage
+  stage_changed_at: string
+  closed_at: string | null
+  lost_reason: GrowthLostReason | null
+  lost_note: string | null
+  owner_id: string | null
+  source: GrowthSource
+  source_detail: string | null
+  pain_points: string[]
+  interest_level: GrowthInterest
+  expected_plan_id: string | null
+  expected_seats: number | null
+  estimated_mrr: number | null
+  score: number
+  score_breakdown: ScoreItem[]
+  score_version: number
+  score_updated_at: string | null
+  tags: string[]
+  research_notes: string | null
+  last_interaction_at: string | null
+  next_followup_at: string | null
+  organization_id: string | null
+  import_batch_id: string | null
+}
+
+export type GrowthActivityRow = {
+  id: string
+  lead_id: string | null
+  firm_id: string | null
+  contact_id: string | null
+  type: GrowthActivityType
+  direction: 'outbound' | 'inbound' | null
+  body: string | null
+  meta: Json
+  actor_id: string | null
+  occurred_at: string
+  created_at: string
+}
+
+export type GrowthFollowupRow = Audit & {
+  id: string
+  lead_id: string
+  contact_id: string | null
+  title: string
+  channel: GrowthChannel
+  due_at: string
+  priority: GrowthPriority
+  owner_id: string | null
+  status: GrowthFollowupStatus
+  outcome: string | null
+  notes: string | null
+  template_key: string | null
+  completed_at: string | null
+  completed_by: string | null
+}
+
+export type GrowthConsentRow = {
+  id: string
+  contact_id: string
+  channel: GrowthConsentChannel
+  basis: GrowthConsentBasis
+  status: 'granted' | 'withdrawn'
+  source: string | null
+  evidence: string | null
+  captured_at: string
+  captured_by: string | null
+}
+
+export type GrowthSuppressionRow = {
+  id: string
+  kind: GrowthSuppressionKind
+  value: string
+  reason: string | null
+  created_by: string | null
+  created_at: string
+}
+
+export type GrowthImportBatchRow = {
+  id: string
+  file_name: string | null
+  row_count: number
+  created_count: number
+  merged_count: number
+  skipped_count: number
+  report: Json
+  created_by: string | null
+  created_at: string
+  undone_at: string | null
+}
+
+export type GrowthSettingsRow = {
+  id: boolean
+  scoring: ScoringConfig
+  updated_at: string
+  updated_by: string | null
+}
+
+type Writable<Row, Required extends keyof Row = never> = Partial<Row> & Pick<Row, Required>
+
+export type ImportReportRow = { row: number; status: 'created' | 'merged' | 'skipped'; reason?: string; lead_id?: string }
+export type ImportResult = { batch_id: string; created: number; merged: number; skipped: number; report: ImportReportRow[] }
+
+export type UnlinkedSignup = {
+  organization_id: string
+  name: string
+  website: string | null
+  created_at: string
+  subscription_status: string | null
+  plan_name: string | null
+  trial_ends_at: string | null
+  member_count: number
+  suggested_firm_id: string | null
+}
+
+export type GrowthOverview = {
+  total_prospects: number
+  open_leads: number
+  new_leads: number
+  reached: Partial<Record<GrowthStage, number>>
+  by_stage: Partial<Record<GrowthStage, number>>
+  closed_won: number
+  closed_lost: number
+  active_trials: number
+  paying_customers: number
+  linked_signups: number
+  pipeline_value: number
+  pipeline_unvalued: number
+  followups_overdue: number
+  followups_due_today: number
+  followups_next_7_days: number
+  avg_score_open: number | null
+  lost_reasons: Partial<Record<GrowthLostReason, number>>
+  trend_bucket: 'week' | 'month'
+  trend: { bucket: string; new: number; won: number }[]
+  by_source: { source: GrowthSource; leads: number; qualified: number; customers: number; lost: number }[]
+  recent_activity: {
+    id: string
+    type: GrowthActivityType
+    body: string | null
+    meta: Record<string, unknown>
+    occurred_at: string
+    lead_id: string | null
+    firm_name: string | null
+    actor_name: string | null
+  }[]
+}
+
+export type GrowthSchema = {
+  Tables: {
+    settings: {
+      Row: GrowthSettingsRow
+      Insert: Writable<GrowthSettingsRow, 'scoring'>
+      Update: Partial<GrowthSettingsRow>
+      Relationships: []
+    }
+    import_batches: {
+      Row: GrowthImportBatchRow
+      Insert: Partial<GrowthImportBatchRow>
+      Update: Partial<GrowthImportBatchRow>
+      Relationships: []
+    }
+    firms: {
+      Row: GrowthFirmRow
+      Insert: Writable<Omit<GrowthFirmRow, 'normalized_name'>, 'name'>
+      Update: Partial<Omit<GrowthFirmRow, 'normalized_name'>>
+      Relationships: []
+    }
+    contacts: {
+      Row: GrowthContactRow
+      Insert: Writable<GrowthContactRow, 'full_name'>
+      Update: Partial<GrowthContactRow>
+      Relationships: [
+        { foreignKeyName: 'contacts_firm_id_fkey'; columns: ['firm_id']; isOneToOne: false; referencedRelation: 'firms'; referencedColumns: ['id'] },
+      ]
+    }
+    leads: {
+      Row: GrowthLeadRow
+      Insert: Writable<GrowthLeadRow, 'firm_id'>
+      Update: Partial<GrowthLeadRow>
+      Relationships: [
+        { foreignKeyName: 'leads_firm_id_fkey'; columns: ['firm_id']; isOneToOne: false; referencedRelation: 'firms'; referencedColumns: ['id'] },
+        { foreignKeyName: 'leads_primary_contact_id_fkey'; columns: ['primary_contact_id']; isOneToOne: false; referencedRelation: 'contacts'; referencedColumns: ['id'] },
+      ]
+    }
+    activities: {
+      Row: GrowthActivityRow
+      Insert: Writable<GrowthActivityRow, 'type'>
+      Update: Partial<GrowthActivityRow>
+      Relationships: [
+        { foreignKeyName: 'activities_lead_id_fkey'; columns: ['lead_id']; isOneToOne: false; referencedRelation: 'leads'; referencedColumns: ['id'] },
+      ]
+    }
+    followups: {
+      Row: GrowthFollowupRow
+      Insert: Writable<GrowthFollowupRow, 'lead_id' | 'title' | 'due_at'>
+      Update: Partial<GrowthFollowupRow>
+      Relationships: [
+        { foreignKeyName: 'followups_lead_id_fkey'; columns: ['lead_id']; isOneToOne: false; referencedRelation: 'leads'; referencedColumns: ['id'] },
+        { foreignKeyName: 'followups_contact_id_fkey'; columns: ['contact_id']; isOneToOne: false; referencedRelation: 'contacts'; referencedColumns: ['id'] },
+      ]
+    }
+    contact_consents: {
+      Row: GrowthConsentRow
+      Insert: Writable<GrowthConsentRow, 'contact_id' | 'channel' | 'basis'>
+      Update: Partial<GrowthConsentRow>
+      Relationships: []
+    }
+    suppressions: {
+      Row: GrowthSuppressionRow
+      Insert: Writable<GrowthSuppressionRow, 'kind' | 'value'>
+      Update: Partial<GrowthSuppressionRow>
+      Relationships: []
+    }
+  }
+  Views: { [_ in never]: never }
+  Functions: {
+    create_lead: { Args: { p_firm: Json; p_contact: Json | null; p_lead: Json }; Returns: string }
+    import_leads: { Args: { p_rows: Json; p_file_name?: string | null; p_owner?: string | null }; Returns: Json }
+    undo_import: { Args: { p_batch: string }; Returns: Json }
+    overview: { Args: { p_from: string; p_to: string; p_owner?: string | null; p_source?: string | null }; Returns: Json }
+    unlinked_signups: { Args: { p_limit?: number }; Returns: UnlinkedSignup[] }
+    is_contactable: { Args: { p_contact: string; p_channel?: string }; Returns: boolean }
+    set_do_not_contact: { Args: { p_contact: string; p_reason?: string | null }; Returns: undefined }
+    clear_do_not_contact: { Args: { p_contact: string }; Returns: undefined }
+    can_admin: { Args: Record<string, never>; Returns: boolean }
+    has_access: { Args: Record<string, never>; Returns: boolean }
+  }
+  Enums: { [_ in never]: never }
+  CompositeTypes: { [_ in never]: never }
+}

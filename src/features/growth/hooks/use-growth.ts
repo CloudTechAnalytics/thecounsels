@@ -1,0 +1,190 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { growthService } from '../services/growth.service'
+import type { GrowthFollowupRow, GrowthLeadRow, ScoringConfig } from '@/shared/types/growth.types'
+import type { ImportRow } from '../lib/csv'
+import type { LeadFormInput } from '../types'
+
+export const growthKeys = {
+  all: ['growth'] as const,
+  canAdmin: ['growth', 'can-admin'] as const,
+  leads: ['growth', 'leads'] as const,
+  lead: (id: string) => ['growth', 'lead', id] as const,
+  firms: ['growth', 'firms'] as const,
+  firm: (id: string) => ['growth', 'firm', id] as const,
+  contacts: (firmId?: string) => ['growth', 'contacts', firmId ?? 'all'] as const,
+  activities: (f: { leadId?: string; firmId?: string }) => ['growth', 'activities', f.leadId ?? '', f.firmId ?? ''] as const,
+  followups: (leadId?: string) => ['growth', 'followups', leadId ?? 'all'] as const,
+  suppressions: ['growth', 'suppressions'] as const,
+  consents: (contactId: string) => ['growth', 'consents', contactId] as const,
+  imports: ['growth', 'imports'] as const,
+  overview: (p: unknown) => ['growth', 'overview', p] as const,
+  unlinked: ['growth', 'unlinked-signups'] as const,
+  subs: (ids: string[]) => ['growth', 'subscriptions', ids] as const,
+  plans: ['growth', 'plans'] as const,
+  people: ['growth', 'people'] as const,
+  scoring: ['growth', 'scoring'] as const,
+}
+
+/** Every write can move counts on several screens — refresh the whole growth cache. */
+function useInvalidateGrowth() {
+  const qc = useQueryClient()
+  return () => qc.invalidateQueries({ queryKey: growthKeys.all })
+}
+
+// ── Reads ─────────────────────────────────────────────────────────────────────
+export const useGrowthCanAdmin = () => useQuery({ queryKey: growthKeys.canAdmin, queryFn: growthService.canAdmin, staleTime: 5 * 60_000 })
+export const useLeads = () => useQuery({ queryKey: growthKeys.leads, queryFn: growthService.listLeads })
+export const useLead = (id: string | undefined) =>
+  useQuery({ queryKey: growthKeys.lead(id ?? ''), enabled: Boolean(id), queryFn: () => growthService.getLead(id!) })
+export const useFirms = () => useQuery({ queryKey: growthKeys.firms, queryFn: growthService.listFirms })
+export const useFirm = (id: string | undefined) =>
+  useQuery({ queryKey: growthKeys.firm(id ?? ''), enabled: Boolean(id), queryFn: () => growthService.getFirm(id!) })
+export const useContacts = (firmId?: string) =>
+  useQuery({ queryKey: growthKeys.contacts(firmId), queryFn: () => growthService.listContacts(firmId) })
+export const useActivities = (filter: { leadId?: string; firmId?: string }) =>
+  useQuery({
+    queryKey: growthKeys.activities(filter),
+    enabled: Boolean(filter.leadId || filter.firmId),
+    queryFn: () => growthService.listActivities(filter),
+  })
+export const useFollowups = (leadId?: string) =>
+  useQuery({ queryKey: growthKeys.followups(leadId), queryFn: () => growthService.listFollowups({ leadId }) })
+export const useSuppressions = () => useQuery({ queryKey: growthKeys.suppressions, queryFn: growthService.listSuppressions })
+export const useConsents = (contactId: string | undefined) =>
+  useQuery({ queryKey: growthKeys.consents(contactId ?? ''), enabled: Boolean(contactId), queryFn: () => growthService.listConsents(contactId!) })
+export const useImports = () => useQuery({ queryKey: growthKeys.imports, queryFn: growthService.listImports })
+export const useGrowthOverview = (p: { from: Date; to: Date; owner: string | null; source: string | null }) =>
+  useQuery({
+    queryKey: growthKeys.overview({ from: p.from.toISOString().slice(0, 13), to: p.to.toISOString().slice(0, 13), owner: p.owner, source: p.source }),
+    queryFn: () => growthService.overview(p),
+  })
+export const useUnlinkedSignups = () => useQuery({ queryKey: growthKeys.unlinked, queryFn: growthService.unlinkedSignups })
+export const useLinkedSubscriptions = (orgIds: string[]) => {
+  const ids = [...new Set(orgIds)].sort()
+  return useQuery({ queryKey: growthKeys.subs(ids), enabled: ids.length > 0, queryFn: () => growthService.subscriptionsFor(ids) })
+}
+export const usePlanOptions = () => useQuery({ queryKey: growthKeys.plans, queryFn: growthService.listPlans, staleTime: 10 * 60_000 })
+export const usePlatformPeople = () => useQuery({ queryKey: growthKeys.people, queryFn: growthService.listPlatformPeople, staleTime: 10 * 60_000 })
+export const useScoring = () => useQuery({ queryKey: growthKeys.scoring, queryFn: growthService.getScoring })
+
+// ── Writes ────────────────────────────────────────────────────────────────────
+export function useCreateLead() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (input: LeadFormInput) => growthService.createLead(input), onSuccess: invalidate })
+}
+export function useUpdateLead() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: Partial<GrowthLeadRow> }) => growthService.updateLead(id, patch),
+    onSuccess: invalidate,
+  })
+}
+export function useDeleteLead() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (id: string) => growthService.deleteLead(id), onSuccess: invalidate })
+}
+export function useSaveFirm() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ input, id }: { input: Parameters<typeof growthService.saveFirm>[0]; id?: string }) => growthService.saveFirm(input, id),
+    onSuccess: invalidate,
+  })
+}
+export function useDeleteFirm() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (id: string) => growthService.deleteFirm(id), onSuccess: invalidate })
+}
+export function useSaveContact() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ input, id }: { input: Parameters<typeof growthService.saveContact>[0]; id?: string }) => growthService.saveContact(input, id),
+    onSuccess: invalidate,
+  })
+}
+export function useDeleteContact() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (id: string) => growthService.deleteContact(id), onSuccess: invalidate })
+}
+export function useLogActivity() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: growthService.logActivity, onSuccess: invalidate })
+}
+export function useSaveFollowup() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ input, id }: { input: Partial<GrowthFollowupRow> & { lead_id: string; title: string; due_at: string }; id?: string }) =>
+      growthService.saveFollowup(input, id),
+    onSuccess: invalidate,
+  })
+}
+export function useSetFollowupStatus() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ id, status, outcome }: { id: string; status: GrowthFollowupRow['status']; outcome?: string }) =>
+      growthService.setFollowupStatus(id, status, outcome),
+    onSuccess: invalidate,
+  })
+}
+export function useDeleteFollowup() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (id: string) => growthService.deleteFollowup(id), onSuccess: invalidate })
+}
+export function useDoNotContact() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ contactId, reason }: { contactId: string; reason?: string }) => growthService.setDoNotContact(contactId, reason),
+    onSuccess: invalidate,
+  })
+}
+export function useClearDoNotContact() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (contactId: string) => growthService.clearDoNotContact(contactId), onSuccess: invalidate })
+}
+export function useRecordConsent() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: growthService.recordConsent, onSuccess: invalidate })
+}
+export function useAddSuppression() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ kind, value, reason }: { kind: 'email' | 'phone' | 'domain'; value: string; reason?: string }) =>
+      growthService.addSuppression(kind, value, reason),
+    onSuccess: invalidate,
+  })
+}
+export function useRemoveSuppression() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (id: string) => growthService.removeSuppression(id), onSuccess: invalidate })
+}
+export function useImportLeads() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ rows, fileName, ownerId }: { rows: ImportRow[]; fileName: string; ownerId: string | null }) =>
+      growthService.importLeads(rows, fileName, ownerId),
+    onSuccess: invalidate,
+  })
+}
+export function useUndoImport() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (batchId: string) => growthService.undoImport(batchId), onSuccess: invalidate })
+}
+export function useSaveScoring() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (s: ScoringConfig) => growthService.saveScoring(s), onSuccess: invalidate })
+}
+
+/** Has this contact asked not to be contacted (flag, or email/phone/domain on the suppression list)? */
+export function isSuppressed(
+  contact: { email: string | null; phone: string | null; do_not_contact_at?: string | null } | null | undefined,
+  suppressions: { kind: string; value: string }[],
+): boolean {
+  if (!contact) return false
+  if (contact.do_not_contact_at) return true
+  const domain = contact.email?.split('@')[1]?.toLowerCase()
+  return suppressions.some(
+    (s) =>
+      (s.kind === 'email' && s.value === contact.email) ||
+      (s.kind === 'phone' && s.value === contact.phone) ||
+      (s.kind === 'domain' && domain && s.value === domain),
+  )
+}

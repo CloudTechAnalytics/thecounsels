@@ -13,10 +13,16 @@ import {
   Tags,
   ShieldCheck,
   Settings2,
+  Gauge,
+  KanbanSquare,
+  Contact,
+  CalendarClock,
+  SlidersHorizontal,
   type LucideIcon,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { SupportNeedsReplyNavBadge } from '@/features/support/components/counsel-nav-badges'
+import { GrowthFollowupsNavBadge } from '@/features/growth/components/growth-nav-badge'
 
 export interface PlatformNavItem {
   label: string
@@ -46,7 +52,18 @@ export const PLATFORM_NAVIGATION: PlatformNavSection[] = [
     ],
   },
   {
-    heading: 'Growth',
+    // Counsel Growth AI — CloudTech's own sales CRM for selling The Counsel.
+    heading: 'Sales & Growth',
+    items: [
+      { label: 'Growth Overview', to: '/platform/growth', icon: Gauge, end: true },
+      { label: 'Lead Pipeline', to: '/platform/growth/pipeline', icon: KanbanSquare },
+      { label: 'Firms & Contacts', to: '/platform/growth/firms', icon: Contact },
+      { label: 'Follow-ups', to: '/platform/growth/followups', icon: CalendarClock, badge: GrowthFollowupsNavBadge },
+      { label: 'Growth Settings', to: '/platform/growth/settings', icon: SlidersHorizontal },
+    ],
+  },
+  {
+    heading: 'Revenue',
     items: [
       { label: 'Billing', to: '/platform/billing', icon: Receipt },
       { label: 'Revenue Analytics', to: '/platform/revenue', icon: LineChart },
