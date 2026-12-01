@@ -39,4 +39,9 @@ export const adminUsersService = {
   resetPassword(input: { userId: string; newPassword: string; organizationId?: string }): Promise<{ userId: string }> {
     return invokeEdgeFunction('admin-reset-password', { ...input })
   },
+  /** Permanently delete a platform staff account (owner/admin only). Their
+   * tasks, leads and pending follow-ups move to the admin doing it. */
+  deletePlatformUser(userId: string): Promise<{ ok: true; moved: { tasks: number; leads: number; followups: number } }> {
+    return invokeEdgeFunction('admin-delete-platform-user', { userId })
+  },
 }

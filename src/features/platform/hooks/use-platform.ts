@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { platformService, type PlanInput, type PlanPriceInput } from '@/features/platform/services/platform.service'
 import { administrationService } from '@/features/administration/services/administration.service'
 import { supabase } from '@/shared/lib/supabase'
+import { adminUsersService } from '@/shared/services/admin-users.service'
 import type { AuditLog } from '@/shared/types/database.types'
 
 const keys = {
@@ -135,6 +136,14 @@ export function useCreatePlatformUser() {
     mutationFn: (input: { email: string; password: string; fullName: string; platformRole: string }) =>
       platformService.createPlatformUser(input),
     onSuccess: invalidate,
+  })
+}
+export function useDeletePlatformUser() {
+  const invalidate = useInvalidateAll()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (userId: string) => adminUsersService.deletePlatformUser(userId),
+    onSuccess: () => { invalidate(); void qc.invalidateQueries({ queryKey: ['growth'] }) },
   })
 }
 export function useSetPlatformAccess() {

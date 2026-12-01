@@ -1,8 +1,8 @@
 import * as React from 'react'
 import { format, formatDistanceToNow } from 'date-fns'
-import { UserPlus, MoreHorizontal, ShieldOff, KeyRound, Loader2 } from 'lucide-react'
+import { UserPlus, MoreHorizontal, ShieldOff, KeyRound, Loader2, Trash2 } from 'lucide-react'
 import { useAuth } from '@/features/auth/context/auth-provider'
-import { usePlatformUsers, useCreatePlatformUser, useSetPlatformAccess } from '@/features/platform/hooks/use-platform'
+import { usePlatformUsers, useCreatePlatformUser, useDeletePlatformUser, useSetPlatformAccess } from '@/features/platform/hooks/use-platform'
 import { PLATFORM_ROLES, platformRoleLabel, type PlatformUser } from '@/features/platform/types'
 import { AREA_LABELS, ROLE_AREAS, isFullPlatformAdmin } from '@/features/platform/lib/platform-access'
 import { adminUsersService } from '@/shared/services/admin-users.service'
@@ -93,6 +93,8 @@ function RowActions({ user }: { user: PlatformUser }) {
   const { userId } = useAuth()
   const setAccess = useSetPlatformAccess()
   const [confirmRevoke, setConfirmRevoke] = React.useState(false)
+  const [confirmDelete, setConfirmDelete] = React.useState(false)
+  const del = useDeletePlatformUser()
   const [resetOpen, setResetOpen] = React.useState(false)
   const isSelf = user.id === userId
   const name = user.full_name ?? user.email
@@ -130,10 +132,39 @@ function RowActions({ user }: { user: PlatformUser }) {
               <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setConfirmRevoke(true)}>
                 <ShieldOff /> Revoke platform access
               </DropdownMenuItem>
+              <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setConfirmDelete(true)}>
+                <Trash2 /> Delete account
+              </DropdownMenuItem>
             </>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title="Delete account permanently"
+        destructive
+        confirmLabel="Delete account"
+        loading={del.isPending}
+        confirmPhrase="DELETE"
+        description={<>This permanently deletes <strong>{name}</strong>’s login. They can never sign in again, and this cannot be undone.</>}
+        onConfirm={async () => {
+          try {
+            const r = await del.mutateAsync(user.id)
+            const m = r.moved
+            const parts = [m.tasks && `${m.tasks} task${m.tasks === 1 ? '' : 's'}`, m.leads && `${m.leads} lead${m.leads === 1 ? '' : 's'}`, m.followups && `${m.followups} follow-up${m.followups === 1 ? '' : 's'}`].filter(Boolean)
+            toast.success(`${name}’s account was deleted`, { description: parts.length ? `Moved to you: ${parts.join(', ')}.` : undefined })
+            setConfirmDelete(false)
+          } catch (err) {
+            toast.error('Could not delete the account', { description: err instanceof Error ? err.message : undefined })
+          }
+        }}
+      >
+        <p className="text-sm text-muted-foreground">
+          Their tasks, the leads they own and their pending follow-ups move to you. Notes, calls and anything else they wrote stay, shown without an author.
+        </p>
+      </ConfirmDialog>
 
       <ResetPasswordDialog
         open={resetOpen}
