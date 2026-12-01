@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Link } from 'react-router-dom'
 import { formatDistanceToNow } from 'date-fns'
-import { ExternalLink, Phone, PhoneCall, ScrollText } from 'lucide-react'
+import { ExternalLink, Phone, PhoneCall, Plus, ScrollText, Search } from 'lucide-react'
 import { PageHeader } from '@/shared/components/page-header'
 import { EmptyState } from '@/shared/components/empty-state'
 import { Badge, type BadgeProps } from '@/shared/components/ui/badge'
@@ -14,6 +14,7 @@ import { errorMessage } from '@/shared/lib/errors'
 import type { CallListRow } from '@/shared/types/growth.types'
 import { useCallList, useKnowledge, useLeadsWithoutPhone, useSetFirmPhone } from '../hooks/use-growth'
 import { LogCallDialog, telHref } from '../components/log-call-dialog'
+import { AddCallDialog } from '../components/add-call-dialog'
 import { ScorePill, Segmented, StageBadge } from '../components/growth-ui'
 
 const REASON_VARIANT = (r: string): BadgeProps['variant'] =>
@@ -52,21 +53,36 @@ export function CallsPage() {
   const [logging, setLogging] = React.useState<CallListRow | null>(null)
   const script = docs.find((d) => d.category === 'sales_script' && d.status !== 'archived' && /call/i.test(d.title))
   const urgent = (calls.data ?? []).filter((c) => c.priority <= 2).length
+  const [adding, setAdding] = React.useState(false)
+  const [q, setQ] = React.useState('')
+  const term = q.trim().toLowerCase()
+  const callRows = (calls.data ?? []).filter(
+    (c) => !term || `${c.firm_name} ${c.contact_name ?? ''} ${c.city ?? ''} ${c.phone}`.toLowerCase().includes(term),
+  )
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Calls"
         description="Who to ring today, best first. Calls are made from your own phone; log each one and the next step is set for you."
+        actions={<Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add to call list</Button>}
       />
-      <Segmented
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: 'call', label: 'To call', count: urgent || undefined },
-          { value: 'phone', label: 'Needs a phone number', count: noPhone.data?.length },
-        ]}
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'call', label: 'To call', count: urgent || undefined },
+            { value: 'phone', label: 'Needs a phone number', count: noPhone.data?.length },
+          ]}
+        />
+        {tab === 'call' && (
+          <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input className="pl-9" placeholder="Find a name, firm or number" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+        )}
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div>
@@ -82,7 +98,8 @@ export function CallsPage() {
             ) : (
               <Card>
                 <ul className="divide-y">
-                  {calls.data!.map((c) => (
+                  {callRows.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted-foreground">Nobody matches "{q}".</li>}
+                  {callRows.map((c) => (
                     <li key={c.lead_id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -154,6 +171,7 @@ export function CallsPage() {
         </Card>
       </div>
 
+      <AddCallDialog open={adding} onOpenChange={setAdding} onAdded={(name) => { setTab('call'); setQ(name) }} />
       {logging && (
         <LogCallDialog open onOpenChange={(o) => !o && setLogging(null)} leadId={logging.lead_id} firmName={logging.firm_name} phone={logging.phone} />
       )}
