@@ -76,9 +76,9 @@ Deno.serve(async (req: Request) => {
     return json({ ok: true, alerted: false, db_pct: result.db_pct, storage_pct: result.storage_pct })
   }
 
-  // Every platform admin gets the email — not just whoever set support_email
+  // Every full platform admin (owner/admin/no role) gets the email — not just whoever set support_email
   // (which is unset today), so this never silently has nowhere to land.
-  const { data: admins } = await admin.from('profiles').select('email').eq('is_platform_admin', true).not('email', 'is', null)
+  const { data: admins } = await admin.from('profiles').select('email').eq('is_platform_admin', true).or('platform_role.is.null,platform_role.in.(owner,admin)').not('email', 'is', null)
   const recipients = (admins ?? []).map((a) => a.email).filter((e): e is string => Boolean(e))
 
   if (recipients.length === 0) {

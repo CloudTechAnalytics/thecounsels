@@ -30,7 +30,7 @@ Deno.serve(async (req: Request) => {
   const caller = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } })
   const { data: u } = await caller.auth.getUser()
   if (!u.user) return json({ error: 'Not authenticated' }, 401)
-  const { data: ok } = await caller.schema('growth').rpc('has_access')
+  const { data: ok } = await caller.schema('growth').rpc('can_use_tasks')
   if (!ok) return json({ error: 'Platform staff only' }, 403)
 
   let body: { task_id?: string; event?: 'assigned' | 'done' | 'comment'; comment?: string } = {}

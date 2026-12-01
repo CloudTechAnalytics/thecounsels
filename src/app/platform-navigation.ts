@@ -30,6 +30,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
+import { platformCan, type PlatformArea } from '@/features/platform/lib/platform-access'
 import { SupportNeedsReplyNavBadge } from '@/features/support/components/counsel-nav-badges'
 import { GrowthFollowupsNavBadge, GrowthChatsNavBadge, TeamTasksNavBadge } from '@/features/growth/components/growth-nav-badge'
 
@@ -40,6 +41,8 @@ export interface PlatformNavItem {
   end?: boolean
   /** Rendered after the label, e.g. a "needs a reply" count. */
   badge?: ComponentType
+  /** Which limited roles see it (platform-access.ts). Unset = owner/admin only. */
+  area?: PlatformArea
 }
 
 export interface PlatformNavSection {
@@ -55,46 +58,46 @@ export const PLATFORM_NAVIGATION: PlatformNavSection[] = [
   {
     heading: 'Tenancy',
     items: [
-      { label: 'Organizations', to: '/platform/organizations', icon: Building2 },
-      { label: 'Organization Users', to: '/platform/organization-users', icon: UsersRound },
-      { label: 'Subscriptions', to: '/platform/subscriptions', icon: CreditCard },
+      { label: 'Organizations', to: '/platform/organizations', icon: Building2, area: 'organizations' },
+      { label: 'Organization Users', to: '/platform/organization-users', icon: UsersRound, area: 'organizations' },
+      { label: 'Subscriptions', to: '/platform/subscriptions', icon: CreditCard, area: 'subscriptions' },
     ],
   },
   {
     // Counsel Growth AI — CloudTech's own sales CRM for selling The Counsel.
     heading: 'Sales & Growth',
     items: [
-      { label: 'Growth Overview', to: '/platform/growth', icon: Gauge, end: true },
-      { label: 'Lead Pipeline', to: '/platform/growth/pipeline', icon: KanbanSquare },
-      { label: 'Firms & Contacts', to: '/platform/growth/firms', icon: Contact },
-      { label: 'Follow-ups', to: '/platform/growth/followups', icon: CalendarClock, badge: GrowthFollowupsNavBadge },
-      { label: 'Calls', to: '/platform/growth/calls', icon: PhoneCall },
-      { label: 'Sequences', to: '/platform/growth/sequences', icon: ListOrdered },
-      { label: 'Campaigns', to: '/platform/growth/campaigns', icon: Megaphone },
-      { label: 'Conversations', to: '/platform/growth/conversations', icon: MessagesSquare, badge: GrowthChatsNavBadge },
-      { label: 'Demo Bookings', to: '/platform/growth/demos', icon: Presentation },
-      { label: 'AI Sales Assistant', to: '/platform/growth/assistant', icon: Sparkles },
-      { label: 'Knowledge Base', to: '/platform/growth/knowledge', icon: BookOpen },
-      { label: 'Growth Reports', to: '/platform/growth/reports', icon: FileBarChart },
+      { label: 'Growth Overview', to: '/platform/growth', icon: Gauge, end: true, area: 'growth' },
+      { label: 'Lead Pipeline', to: '/platform/growth/pipeline', icon: KanbanSquare, area: 'growth' },
+      { label: 'Firms & Contacts', to: '/platform/growth/firms', icon: Contact, area: 'growth' },
+      { label: 'Follow-ups', to: '/platform/growth/followups', icon: CalendarClock, badge: GrowthFollowupsNavBadge, area: 'growth' },
+      { label: 'Calls', to: '/platform/growth/calls', icon: PhoneCall, area: 'growth' },
+      { label: 'Sequences', to: '/platform/growth/sequences', icon: ListOrdered, area: 'growth' },
+      { label: 'Campaigns', to: '/platform/growth/campaigns', icon: Megaphone, area: 'growth' },
+      { label: 'Conversations', to: '/platform/growth/conversations', icon: MessagesSquare, badge: GrowthChatsNavBadge, area: 'growth' },
+      { label: 'Demo Bookings', to: '/platform/growth/demos', icon: Presentation, area: 'growth' },
+      { label: 'AI Sales Assistant', to: '/platform/growth/assistant', icon: Sparkles, area: 'growth' },
+      { label: 'Knowledge Base', to: '/platform/growth/knowledge', icon: BookOpen, area: 'growth' },
+      { label: 'Growth Reports', to: '/platform/growth/reports', icon: FileBarChart, area: 'growth' },
       { label: 'Growth Settings', to: '/platform/growth/settings', icon: SlidersHorizontal },
     ],
   },
   {
     heading: 'Revenue',
     items: [
-      { label: 'Billing', to: '/platform/billing', icon: Receipt },
-      { label: 'Revenue Analytics', to: '/platform/revenue', icon: LineChart },
+      { label: 'Billing', to: '/platform/billing', icon: Receipt, area: 'billing' },
+      { label: 'Revenue Analytics', to: '/platform/revenue', icon: LineChart, area: 'revenue' },
       { label: 'Platform Analytics', to: '/platform/analytics', icon: BarChart3 },
     ],
   },
   {
     heading: 'Operations',
     items: [
-      { label: 'Tasks', to: '/platform/tasks', icon: ClipboardList, badge: TeamTasksNavBadge },
-      { label: 'Support & Messages', to: '/platform/tickets', icon: LifeBuoy, badge: SupportNeedsReplyNavBadge },
-      { label: 'Audit Logs', to: '/platform/audit', icon: ScrollText },
-      { label: 'Error Logs', to: '/platform/errors', icon: Bug },
-      { label: 'System Health', to: '/platform/health', icon: Activity },
+      { label: 'Tasks', to: '/platform/tasks', icon: ClipboardList, badge: TeamTasksNavBadge, area: 'tasks' },
+      { label: 'Support & Messages', to: '/platform/tickets', icon: LifeBuoy, badge: SupportNeedsReplyNavBadge, area: 'support' },
+      { label: 'Audit Logs', to: '/platform/audit', icon: ScrollText, area: 'audit' },
+      { label: 'Error Logs', to: '/platform/errors', icon: Bug, area: 'errors' },
+      { label: 'System Health', to: '/platform/health', icon: Activity, area: 'health' },
     ],
   },
   {
@@ -106,3 +109,13 @@ export const PLATFORM_NAVIGATION: PlatformNavSection[] = [
     ],
   },
 ]
+
+/** The navigation a platform role may see; empty sections dropped. */
+export function platformNavFor(role: string | null | undefined): PlatformNavSection[] {
+  return PLATFORM_NAVIGATION.map((s) => ({ ...s, items: s.items.filter((i) => platformCan(role, i.area)) })).filter((s) => s.items.length > 0)
+}
+
+/** Where a platform role lands: the Dashboard for admins, else their first page. */
+export function platformHomeFor(role: string | null | undefined): string {
+  return platformNavFor(role)[0]?.items[0]?.to ?? '/settings'
+}

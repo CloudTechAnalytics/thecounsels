@@ -1,9 +1,12 @@
 import { NavLink } from 'react-router-dom'
 import { Cloud } from 'lucide-react'
-import { PLATFORM_NAVIGATION } from '@/app/platform-navigation'
+import { platformNavFor } from '@/app/platform-navigation'
+import { useAuth } from '@/features/auth/context/auth-provider'
 import { cn } from '@/shared/lib/utils'
 
 export function PlatformSidebar({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
+  const { profile } = useAuth()
+  const sections = platformNavFor(profile?.platform_role)
   return (
     <aside className={cn('flex h-full flex-col bg-sidebar text-sidebar-foreground transition-[width]', collapsed ? 'w-[68px]' : 'w-64')}>
       <div className={cn('flex h-16 items-center gap-3', collapsed ? 'justify-center px-2' : 'px-5')}>
@@ -19,7 +22,7 @@ export function PlatformSidebar({ onNavigate, collapsed = false }: { onNavigate?
       </div>
 
       <nav className={cn('flex-1 space-y-6 overflow-y-auto py-4', collapsed ? 'px-2' : 'px-3')}>
-        {PLATFORM_NAVIGATION.map((section, i) => (
+        {sections.map((section, i) => (
           <div key={i}>
             {section.heading && !collapsed && (
               <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">

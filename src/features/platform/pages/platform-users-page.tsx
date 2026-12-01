@@ -4,6 +4,7 @@ import { UserPlus, MoreHorizontal, ShieldOff, KeyRound, Loader2 } from 'lucide-r
 import { useAuth } from '@/features/auth/context/auth-provider'
 import { usePlatformUsers, useCreatePlatformUser, useSetPlatformAccess } from '@/features/platform/hooks/use-platform'
 import { PLATFORM_ROLES, platformRoleLabel, type PlatformUser } from '@/features/platform/types'
+import { AREA_LABELS, ROLE_AREAS, isFullPlatformAdmin } from '@/features/platform/lib/platform-access'
 import { adminUsersService } from '@/shared/services/admin-users.service'
 import { ResetPasswordDialog } from '@/shared/components/reset-password-dialog'
 import { PageHeader } from '@/shared/components/page-header'
@@ -213,7 +214,31 @@ export function PlatformUsersPage() {
         )}
       </Card>
 
+      <RoleAccessCard />
       <CreateDialog open={createOpen} onOpenChange={setCreateOpen} />
     </div>
+  )
+}
+
+/** What each role can open. Enforced in the database (migration 0224), not just the menu. */
+function RoleAccessCard() {
+  return (
+    <Card className="mt-6 p-5">
+      <h2 className="text-base font-semibold">What each role can open</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Limited roles only see these pages, and the database blocks everything else, even if someone types the address.
+        Only an Owner or Administrator can add platform users or change roles.
+      </p>
+      <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {PLATFORM_ROLES.map((r) => (
+          <li key={r.key} className="rounded-lg border p-3">
+            <p className="text-sm font-medium">{r.label}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {isFullPlatformAdmin(r.key) ? 'Everything, including Platform Users, Plans, Settings and firm data.' : (ROLE_AREAS[r.key] ?? []).map((a) => AREA_LABELS[a]).join(' · ')}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }

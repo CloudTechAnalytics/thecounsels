@@ -10,7 +10,7 @@
 --
 -- Identities (switched with request.jwt.claims while role = authenticated):
 --   A  a platform admin with role owner/admin/null  → full access
---   S  a firm user temporarily made a platform 'support' admin → use, no admin
+--   S  a firm user temporarily made a platform 'sales' user  → use, no admin
 --   F  an ordinary firm member                      → no access at all
 --   anon                                            → no access at all
 -- ============================================================================
@@ -31,7 +31,7 @@ begin
   select m.user_id into s from public.memberships m join public.profiles p on p.id = m.user_id
    where m.status = 'active' and not p.is_platform_admin and m.user_id <> f limit 1;
   if a is null or f is null or s is null then raise exception 'RESULTS: setup failed (need an admin + 2 firm users)'; end if;
-  update public.profiles set is_platform_admin = true, platform_role = 'support' where id = s;
+  update public.profiles set is_platform_admin = true, platform_role = 'sales' where id = s;
 
   perform set_config('role', 'authenticated', true);
 

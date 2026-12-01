@@ -2,6 +2,9 @@ import type { ComponentType } from 'react'
 import { NavLink } from 'react-router-dom'
 import { CalendarClock, Gauge, KanbanSquare, Menu, PhoneCall, type LucideIcon } from 'lucide-react'
 import { GrowthFollowupsNavBadge } from '@/features/growth/components/growth-nav-badge'
+import { platformNavFor } from '@/app/platform-navigation'
+import { useAuth } from '@/features/auth/context/auth-provider'
+import { platformCan } from '@/features/platform/lib/platform-access'
 import { cn } from '@/shared/lib/utils'
 
 /** The Platform console's daily-use screens on a phone are the sales ones. */
@@ -16,13 +19,19 @@ const TABS: { to: string; label: string; icon: LucideIcon; end?: boolean; badge?
  * behaviour as the firm app's MobileTabBar. Hidden from lg up, where the
  * sidebar is always visible. Sits above the iPhone home indicator. */
 export function PlatformMobileTabBar({ onMore }: { onMore: () => void }) {
+  const { profile } = useAuth()
+  const role = profile?.platform_role
+  // Sales screens when the role has them; otherwise the role's own first pages.
+  const tabs = platformCan(role, 'growth')
+    ? TABS
+    : platformNavFor(role).flatMap((s) => s.items).slice(0, 4).map(({ to, label, icon, end, badge }) => ({ to, label, icon, end, badge }))
   return (
     <nav
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
     >
-      <ul className="grid grid-cols-5">
-        {TABS.map((item) => (
+      <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
+        {tabs.map((item) => (
           <li key={item.to}>
             <NavLink
               to={item.to}

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Outlet } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Menu, RefreshCw, ShieldCheck } from 'lucide-react'
 import { PlatformSidebar } from '@/shared/components/layout/platform-sidebar'
@@ -12,6 +12,19 @@ import { ThemeToggle } from '@/shared/components/theme-toggle'
 import { Button } from '@/shared/components/ui/button'
 import { Badge } from '@/shared/components/ui/badge'
 import { useSidebarCollapsed } from '@/shared/hooks/use-sidebar-collapsed'
+import { useAuth } from '@/features/auth/context/auth-provider'
+import { platformHomeFor } from '@/app/platform-navigation'
+import { isFullPlatformAdmin, platformCanOpen } from '@/features/platform/lib/platform-access'
+
+/** Limited platform roles (Sales, Support…) only open their own pages; the
+ * database enforces the same rule (migration 0224). */
+function PlatformAreaGuard() {
+  const { profile } = useAuth()
+  const { pathname } = useLocation()
+  const role = profile?.platform_role
+  if (!platformCanOpen(role, pathname)) return <Navigate to={platformHomeFor(role)} replace />
+  return <Outlet />
+}
 
 /** CloudTech Platform console shell. Entirely separate from the firm workspace. */
 export function PlatformLayout() {
@@ -21,6 +34,8 @@ export function PlatformLayout() {
   // added (this layout doesn't share OrganizationLayout/HrLayout's shell
   // at all — its own sidebar, its own header), a real reported gap.
   const [collapsed, toggleCollapsed] = useSidebarCollapsed('counsel.platform_sidebar_collapsed')
+  const { profile } = useAuth()
+  const fullAdmin = isFullPlatformAdmin(profile?.platform_role)
 
   return (
     <div className="flex h-full min-h-screen bg-background">
@@ -67,7 +82,7 @@ export function PlatformLayout() {
             </Button>
             <ThemeToggle />
             <PlatformNotifications />
-            <UserMenu settingsPath="/platform/settings" />
+            <UserMenu settingsPath={fullAdmin ? '/platform/settings' : '/settings'} />
           </div>
         </header>
 
@@ -76,7 +91,7 @@ export function PlatformLayout() {
          * reported on: the Platform Console's Organizations table). */}
         <main className="min-w-0 flex-1 overflow-y-auto pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
           <div className="mx-auto w-full max-w-[1800px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-            <Outlet />
+            <PlatformAreaGuard />
           </div>
         </main>
       </div>

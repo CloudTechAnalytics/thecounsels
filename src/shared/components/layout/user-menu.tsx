@@ -1,3 +1,4 @@
+import { platformRoleLabel } from '@/features/platform/types'
 import { useNavigate } from 'react-router-dom'
 import { LogOut, Settings, UserCircle } from 'lucide-react'
 import { useAuth } from '@/features/auth/context/auth-provider'
@@ -16,7 +17,7 @@ export function UserMenu({ settingsPath = '/settings' }: { settingsPath?: string
   const { profile, signOut, isPlatformAdmin, activeMembership } = useAuth()
   const navigate = useNavigate()
 
-  const roleLabel = isPlatformAdmin ? 'Platform Admin' : activeMembership?.role.name
+  const roleLabel = isPlatformAdmin ? platformRoleLabel(profile?.platform_role ?? null) : activeMembership?.role.name
 
   return (
     <DropdownMenu>
@@ -38,7 +39,7 @@ export function UserMenu({ settingsPath = '/settings' }: { settingsPath?: string
           <p className="truncate text-xs text-muted-foreground">{profile?.email}</p>
           {isPlatformAdmin && (
             <Badge variant="default" className="mt-2">
-              Platform Admin
+              {platformRoleLabel(profile?.platform_role ?? null)}
             </Badge>
           )}
         </div>
