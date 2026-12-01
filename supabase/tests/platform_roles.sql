@@ -6,7 +6,7 @@
 --
 --   A   full platform admin (owner/admin/null)
 --   F   ordinary firm member
---   SA  firm user made platform 'sales'      -> growth + tasks only
+--   SA  firm user made platform 'sales'      -> growth, tasks, organizations (view)
 --   SU  firm user made platform 'support'    -> tickets, orgs, errors, health
 --   FI  firm user made platform 'finance'    -> billing, revenue, subscriptions
 --   DV  firm user made platform 'developer'  -> errors, health, platform audit
@@ -61,11 +61,20 @@ begin
   select count(*) into n from growth.leads;
   if n = n_all_leads then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL sales cannot see all leads; '; end if;
   select count(*) into n from public.organizations;
-  if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL sales sees organizations; '; end if;
-  select count(*) into n from public.subscriptions;
-  if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL sales sees subscriptions; '; end if;
-  select count(*) into n from public.memberships;
-  if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL sales sees memberships; '; end if;
+  if n = n_all_orgs then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL sales cannot view organizations; '; end if;
+  update public.organizations set name = name;
+  get diagnostics n = row_count;
+  if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL sales edited an organization; '; end if;
+  begin
+    perform public.set_org_feature((select id from public.organizations limit 1), 'ai_summarization', false, null);
+    fail := fail + 1; log := log || 'FAIL sales changed a firm feature; ';
+  exception when others then pass := pass + 1; end;
+  update public.subscriptions set seats = seats;
+  get diagnostics n = row_count;
+  if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL sales edited a subscription; '; end if;
+  update public.memberships set status = status;
+  get diagnostics n = row_count;
+  if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL sales edited a membership; '; end if;
   select count(*) into n from public.support_tickets;
   if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL sales sees tickets; '; end if;
   select count(*) into n from public.client_error_logs;
@@ -75,8 +84,6 @@ begin
   if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL sales sees audit; '; end if;
   select count(*) into n from public.matters;
   if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL sales sees firm matters; '; end if;
-  select count(*) into n from public.profiles where not is_platform_admin and id <> sa;
-  if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL sales sees firm users; '; end if;
   select count(*) into n from public.profiles where is_platform_admin;
   if n >= 2 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL sales cannot see colleagues; '; end if;
   begin
@@ -98,9 +105,9 @@ begin
   get diagnostics n = row_count;
   if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL sales edited plans; '; end if;
   begin
-    perform public.platform_resource_usage();
-    fail := fail + 1; log := log || 'FAIL sales resource usage; ';
-  exception when others then pass := pass + 1; end;
+    perform public.platform_resource_usage();  -- organizations area shows usage
+    pass := pass + 1;
+  exception when others then fail := fail + 1; log := log || 'FAIL sales resource usage: ' || sqlerrm || '; '; end;
   insert into growth.tasks (title, assignee_id, created_by) values ('ZZ role test', a, sa);
   pass := pass + 1;
 

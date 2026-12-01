@@ -1,3 +1,4 @@
+import { usePlatformAccess } from '@/features/platform/hooks/use-platform-access'
 import * as React from 'react'
 import { format, formatDistanceToNow } from 'date-fns'
 import { Info, MoreHorizontal, Ban, RotateCcw, Trash2 } from 'lucide-react'
@@ -124,6 +125,7 @@ function MemberActionsMenu({ member }: { member: MemberDirectoryRow }) {
 
 export function OrganizationUsersPage() {
   const { data, isLoading } = useAllMembers()
+  const { full } = usePlatformAccess()
   const [orgFilter, setOrgFilter] = React.useState('all')
 
   // Every distinct organization actually present in the directory, not a
@@ -230,7 +232,7 @@ export function OrganizationUsersPage() {
                     {m.user?.last_seen_at ? <span title={formatDistanceToNow(new Date(m.user.last_seen_at), { addSuffix: true })}>{format(new Date(m.user.last_seen_at), 'MMM d, yyyy')}<span className="block text-xs">{format(new Date(m.user.last_seen_at), 'h:mm a')}</span></span> : 'Never'}
                   </TableCell>
                   <TableCell className="text-right">
-                    <MemberActionsMenu member={m} />
+                    {full && <MemberActionsMenu member={m} />}
                   </TableCell>
                 </TableRow>
               ))}

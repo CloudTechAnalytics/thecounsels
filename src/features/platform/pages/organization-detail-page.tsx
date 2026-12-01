@@ -1,3 +1,4 @@
+import { usePlatformAccess } from '@/features/platform/hooks/use-platform-access'
 import * as React from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -135,6 +136,8 @@ export function OrganizationDetailPage() {
   const { data: overrides = [] } = useAllFeatureOverrides()
   const { data: conversations = [] } = useTickets({ organizationId: id })
   const setFeature = useSetFeature()
+  const access = usePlatformAccess()
+  const canMessage = access.can('support')
   const [note, setNote] = React.useState('')
   const [busyKey, setBusyKey] = React.useState<string | null>(null)
   const [params, setParams] = useSearchParams()
@@ -186,11 +189,11 @@ export function OrganizationDetailPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => navigate(`/platform/organizations/${org.id}/message`)}><Send className="h-4 w-4" /> Message this firm</Button>
-          <Button variant={editing ? 'default' : 'outline'} onClick={() => setEditing(!editing)}><Pencil className="h-4 w-4" /> {editing ? 'Editing…' : 'Edit'}</Button>
+          {canMessage && <Button onClick={() => navigate(`/platform/organizations/${org.id}/message`)}><Send className="h-4 w-4" /> Message this firm</Button>}
+          {access.full && <Button variant={editing ? 'default' : 'outline'} onClick={() => setEditing(!editing)}><Pencil className="h-4 w-4" /> {editing ? 'Editing…' : 'Edit'}</Button>}
           <Button variant="outline" onClick={() => navigate('/platform/organization-users')}><Users className="h-4 w-4" /> Users</Button>
-          <Button variant="outline" onClick={() => navigate('/platform/subscriptions')}><CreditCard className="h-4 w-4" /> Subscription</Button>
-          <Button variant="outline" onClick={() => navigate('/platform/audit')}><ScrollText className="h-4 w-4" /> Audit logs</Button>
+          {access.can('subscriptions') && <Button variant="outline" onClick={() => navigate('/platform/subscriptions')}><CreditCard className="h-4 w-4" /> Subscription</Button>}
+          {access.can('audit') && <Button variant="outline" onClick={() => navigate('/platform/audit')}><ScrollText className="h-4 w-4" /> Audit logs</Button>}
         </div>
       </div>
 
@@ -204,7 +207,7 @@ export function OrganizationDetailPage() {
       <div className="mb-8 grid gap-4 md:grid-cols-3">
         <Card className={cn('p-5', editing && 'border-primary/50 md:row-span-2')}>
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Firm</p>
-          {editing ? <FirmEditor org={org} onDone={() => setEditing(false)} /> : <>
+          {editing && access.full ? <FirmEditor org={org} onDone={() => setEditing(false)} /> : <>
           <Row label="Industry" value={org.industry} />
           <Row label="Legal name" value={org.legal_name} />
           <Row label="Website" value={org.website} />
@@ -235,7 +238,7 @@ export function OrganizationDetailPage() {
       <Card className="mb-8 overflow-hidden">
         <div className="flex items-center justify-between border-b border-border bg-muted/30 px-5 py-2.5">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Conversations</p>
-          <Button size="sm" variant="ghost" onClick={() => navigate(`/platform/organizations/${org.id}/message`)}><Send className="h-3.5 w-3.5" /> New message</Button>
+          {canMessage && <Button size="sm" variant="ghost" onClick={() => navigate(`/platform/organizations/${org.id}/message`)}><Send className="h-3.5 w-3.5" /> New message</Button>}
         </div>
         {conversations.length === 0 ? (
           <p className="px-5 py-6 text-sm text-muted-foreground">No messages or tickets with {org.name} yet.</p>
@@ -264,11 +267,11 @@ export function OrganizationDetailPage() {
         </p>
       </div>
 
-      <Card className="mb-5 flex flex-wrap items-center gap-3 p-4">
+      {access.full && <Card className="mb-5 flex flex-wrap items-center gap-3 p-4">
         <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
         <span className="text-sm text-muted-foreground">Reason for changes (optional, saved in the audit log)</span>
         <Input className="max-w-sm flex-1" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Firm asked to switch off AI" />
-      </Card>
+      </Card>}
 
       <div className="space-y-5">
         {GROUPS.map((g) => (
@@ -295,7 +298,7 @@ export function OrganizationDetailPage() {
                     <span className={cn('flex w-24 items-center gap-1 text-sm font-medium', effective ? 'text-success' : 'text-muted-foreground')}>
                       {effective ? <Check className="h-4 w-4" /> : <Minus className="h-4 w-4" />}{effective ? 'Active' : 'Inactive'}
                     </span>
-                    <Segmented value={choice} disabled={setFeature.isPending && busyKey === k} onChange={(c) => change(k, c)} />
+                    <Segmented value={choice} disabled={!access.full || (setFeature.isPending && busyKey === k)} onChange={(c) => change(k, c)} />
                   </li>
                 )
               })}

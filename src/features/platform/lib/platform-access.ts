@@ -20,7 +20,7 @@ export type PlatformArea =
 export const FULL_ADMIN_ROLES = ['owner', 'admin'] as const
 
 export const ROLE_AREAS: Record<string, PlatformArea[]> = {
-  sales: ['growth', 'tasks'],
+  sales: ['growth', 'tasks', 'organizations'],
   support: ['tasks', 'support', 'organizations', 'errors', 'health'],
   developer: ['tasks', 'errors', 'health', 'audit'],
   finance: ['tasks', 'billing', 'revenue', 'subscriptions'],

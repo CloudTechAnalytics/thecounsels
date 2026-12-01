@@ -11,9 +11,12 @@ import { Input } from '@/shared/components/ui/input'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { toast } from '@/shared/components/ui/sonner'
 import { errorMessage } from '@/shared/lib/errors'
+import { cn } from '@/shared/lib/utils'
 import type { CallListRow } from '@/shared/types/growth.types'
-import { useCallList, useKnowledge, useLeadsWithoutPhone, useSetFirmPhone } from '../hooks/use-growth'
+import { useCallList, useLeadsWithoutPhone, useSetFirmPhone } from '../hooks/use-growth'
 import { LogCallDialog, telHref } from '../components/log-call-dialog'
+import { CallGuide } from '../components/call-guide'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/components/ui/dialog'
 import { AddCallDialog } from '../components/add-call-dialog'
 import { ScorePill, Segmented, StageBadge } from '../components/growth-ui'
 
@@ -49,9 +52,7 @@ export function CallsPage() {
   const [tab, setTab] = React.useState<'call' | 'phone'>('call')
   const calls = useCallList()
   const noPhone = useLeadsWithoutPhone()
-  const { data: docs = [] } = useKnowledge()
   const [logging, setLogging] = React.useState<CallListRow | null>(null)
-  const script = docs.find((d) => d.category === 'sales_script' && d.status !== 'archived' && /call/i.test(d.title))
   const urgent = (calls.data ?? []).filter((c) => c.priority <= 2).length
   const [adding, setAdding] = React.useState(false)
   const [q, setQ] = React.useState('')
@@ -59,6 +60,11 @@ export function CallsPage() {
   const callRows = (calls.data ?? []).filter(
     (c) => !term || `${c.firm_name} ${c.contact_name ?? ''} ${c.city ?? ''} ${c.phone}`.toLowerCase().includes(term),
   )
+  // The script follows the firm you pick (desktop: side panel; phone: full-screen sheet).
+  const [pickedId, setPickedId] = React.useState<string | null>(null)
+  const [phoneScript, setPhoneScript] = React.useState(false)
+  const picked = (calls.data ?? []).find((c) => c.lead_id === pickedId) ?? callRows[0] ?? null
+  const openScript = (c: CallListRow) => { setPickedId(c.lead_id); if (window.matchMedia('(max-width: 1023px)').matches) setPhoneScript(true) }
 
   return (
     <div className="space-y-6">
@@ -100,7 +106,7 @@ export function CallsPage() {
                 <ul className="divide-y">
                   {callRows.length === 0 && <li className="px-4 py-8 text-center text-sm text-muted-foreground">Nobody matches "{q}".</li>}
                   {callRows.map((c) => (
-                    <li key={c.lead_id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                    <li key={c.lead_id} className={cn('flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between', picked?.lead_id === c.lead_id && 'lg:bg-primary/5')}>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <Link to={`/platform/growth/leads/${c.lead_id}`} className="font-medium hover:text-primary">{c.firm_name}</Link>
@@ -117,9 +123,10 @@ export function CallsPage() {
                         </p>
                       </div>
                       {/* Phones: one big thumb-sized Call button across the card, Log call beside it. */}
-                      <div className="flex w-full items-center gap-2 sm:w-auto">
-                        <Button asChild className="h-11 flex-1 sm:h-9 sm:flex-none"><a href={telHref(c.phone)}><Phone className="h-4 w-4" /> {c.phone}</a></Button>
-                        <Button variant="outline" className="h-11 sm:h-9" onClick={() => setLogging(c)}>Log call</Button>
+                      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
+                        <Button asChild className="h-11 basis-full sm:h-9 sm:basis-auto"><a href={telHref(c.phone)} onClick={() => setPickedId(c.lead_id)}><Phone className="h-4 w-4" /> {c.phone}</a></Button>
+                        <Button variant="outline" className="h-11 flex-1 sm:h-9 sm:flex-none" onClick={() => openScript(c)}><ScrollText className="h-4 w-4" /> Script</Button>
+                        <Button variant="outline" className="h-11 flex-1 sm:h-9 sm:flex-none" onClick={() => setLogging(c)}>Log call</Button>
                       </div>
                     </li>
                   ))}
@@ -157,21 +164,23 @@ export function CallsPage() {
           )}
         </div>
 
-        <Card className="h-fit lg:sticky lg:top-4">
+        <Card className="hidden h-fit lg:sticky lg:top-4 lg:block">
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base"><ScrollText className="h-4 w-4 text-primary" /> Call script</CardTitle>
-            {script && script.status === 'draft' && <Badge variant="warning" className="w-fit">Draft — review it in the Knowledge Base</Badge>}
+            <CardTitle className="flex items-center gap-2 text-base"><ScrollText className="h-4 w-4 text-primary" /> Call script{picked ? ` · ${picked.firm_name}` : ''}</CardTitle>
           </CardHeader>
-          <CardContent>
-            {script ? (
-              <p className="whitespace-pre-wrap text-sm leading-relaxed">{script.body}</p>
-            ) : (
-              <p className="text-sm text-muted-foreground">Add a "Call script" document to the Knowledge Base (category: Sales script) to see it here while you call.</p>
-            )}
+          <CardContent className="max-h-[calc(100vh-9rem)] overflow-y-auto">
+            {picked ? <CallGuide call={picked} /> : <p className="text-sm text-muted-foreground">Pick someone on the list to see the script for that firm.</p>}
           </CardContent>
         </Card>
       </div>
 
+      <Dialog open={phoneScript && Boolean(picked)} onOpenChange={setPhoneScript}>
+        <DialogContent className="max-h-[92dvh] max-w-lg overflow-y-auto">
+          <DialogHeader><DialogTitle>Call script</DialogTitle></DialogHeader>
+          {picked && <CallGuide call={picked} />}
+          <Button variant="outline" onClick={() => { setPhoneScript(false); if (picked) setLogging(picked) }}>Log call</Button>
+        </DialogContent>
+      </Dialog>
       <AddCallDialog open={adding} onOpenChange={setAdding} onAdded={(name) => { setTab('call'); setQ(name) }} />
       {logging && (
         <LogCallDialog open onOpenChange={(o) => !o && setLogging(null)} leadId={logging.lead_id} firmName={logging.firm_name} phone={logging.phone} />

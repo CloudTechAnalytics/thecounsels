@@ -1,3 +1,4 @@
+import { usePlatformAccess } from '@/features/platform/hooks/use-platform-access'
 import * as React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { format } from 'date-fns'
@@ -60,6 +61,14 @@ function storageSummary(usedBytes: number, limitBytes: number): string {
   if (!limitBytes) return formatStorage(usedBytes)
   const pct = Math.round((usedBytes / limitBytes) * 100)
   return `${formatStorage(usedBytes)} / ${formatStorage(limitBytes)} (${pct}%)`
+}
+
+/** Limited roles (Sales, Support…) only look: a View button, no actions. */
+function RowActions({ org, trash }: { org: OrgRow; trash: boolean }) {
+  const { full } = usePlatformAccess()
+  const navigate = useNavigate()
+  if (!full) return <Button variant="ghost" size="sm" onClick={() => navigate(`/platform/organizations/${org.id}`)}><Eye className="h-4 w-4" /> View</Button>
+  return trash ? <TrashRowActions org={org} /> : <ActiveRowActions org={org} />
 }
 
 function ActiveRowActions({ org }: { org: OrgRow }) {
@@ -248,6 +257,7 @@ export function OrganizationsPage() {
         org.owner?.email.toLowerCase().includes(q),
     )
   }, [data, search])
+  const { full } = usePlatformAccess()
 
   return (
     <div>
@@ -255,7 +265,7 @@ export function OrganizationsPage() {
         title={trash ? 'Trash' : 'Organizations'}
         description={trash ? 'Soft-deleted organizations, purged after 30 days.' : 'Every law firm on the platform.'}
         actions={
-          <div className="flex items-center gap-2">
+          full && <div className="flex items-center gap-2">
             <Button variant={trash ? 'default' : 'outline'} onClick={() => setTrash((t) => !t)}>
               <Trash2 className="h-4 w-4" /> {trash ? 'Back to active' : 'Trash'}
             </Button>
@@ -370,7 +380,7 @@ export function OrganizationsPage() {
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">{format(new Date(org.created_at), 'MMM d, yyyy')}</TableCell>
                       <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                        {trash ? <TrashRowActions org={org} /> : <ActiveRowActions org={org} />}
+                        <RowActions org={org} trash={trash} />
                       </TableCell>
                     </TableRow>
                   ))}
@@ -396,7 +406,7 @@ export function OrganizationsPage() {
                         </p>
                       </div>
                     </div>
-                    <div onClick={(e) => e.stopPropagation()}>{trash ? <TrashRowActions org={org} /> : <ActiveRowActions org={org} />}</div>
+                    <div onClick={(e) => e.stopPropagation()}><RowActions org={org} trash={trash} /></div>
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center gap-1.5">
