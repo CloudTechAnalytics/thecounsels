@@ -127,6 +127,9 @@ import { GrowthSettingsPage } from '@/features/growth/pages/growth-settings-page
 import { KnowledgeBasePage } from '@/features/growth/pages/knowledge-base-page'
 import { ConversationsPage } from '@/features/growth/pages/conversations-page'
 import { DemosPage } from '@/features/growth/pages/demos-page'
+import { CampaignsPage } from '@/features/growth/pages/campaigns-page'
+import { CampaignPage } from '@/features/growth/pages/campaign-page'
+import { UnsubscribePage } from '@/features/growth/pages/unsubscribe-page'
 import { AssistantPage as GrowthAssistantPage } from '@/features/growth/pages/assistant-page'
 
 const withPermission = (
@@ -177,6 +180,8 @@ export const router = createBrowserRouter([
   { path: '/welcome', element: <LandingPage /> },
   { path: '/terms', element: <TermsPage /> },
   { path: '/privacy', element: <PrivacyPage /> },
+  // Public: unsubscribe link in Counsel Growth emails.
+  { path: '/unsubscribe', element: <UnsubscribePage /> },
   // SEO content pages — public, indexable, no auth required.
   { path: '/legal-practice-management-software-nigeria', element: <Navigate to="/legal-practice-management-software-africa" replace /> },
   { path: '/legal-practice-management-software-africa', element: <LegalPracticeManagementSoftwareAfricaPage /> },
@@ -284,6 +289,8 @@ export const router = createBrowserRouter([
                   { path: 'growth/knowledge', element: <KnowledgeBasePage /> },
                   { path: 'growth/conversations', element: <ConversationsPage /> },
                   { path: 'growth/demos', element: <DemosPage /> },
+                  { path: 'growth/campaigns', element: <CampaignsPage /> },
+                  { path: 'growth/campaigns/:id', element: <CampaignPage /> },
                 ],
               },
             ],

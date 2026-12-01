@@ -18,6 +18,11 @@ import type {
   GrowthSuppressionRow,
   AgentRunRow,
   AiConfig,
+  AudienceRow,
+  CampaignFilters,
+  CampaignMemberRow,
+  CampaignRow,
+  WhatsappConfig,
   DemoBookingRow,
   WebchatConfig,
   WebchatMessageRow,
@@ -66,7 +71,7 @@ export type AssistantStatus = {
 }
 
 const LEAD_SELECT =
-  '*, firm:firms(id, name, country, city, size_band, domain, organization_id, firm_type, public_email), contact:contacts!leads_primary_contact_id_fkey(id, full_name, job_title, email, phone, is_decision_maker, email_verified, phone_verified, do_not_contact_at)'
+  '*, firm:firms(id, name, country, city, size_band, domain, organization_id, firm_type, public_email), contact:contacts!leads_primary_contact_id_fkey(id, full_name, job_title, email, phone, is_decision_maker, email_verified, phone_verified, do_not_contact_at, linkedin_url)'
 
 /** PostgREST caps a response at 1,000 rows — page through to get everything. */
 async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
@@ -494,6 +499,85 @@ export const growthService = {
     const payload = clean(input)
     const { error } = id ? await g().from('demo_bookings').update(payload).eq('id', id) : await g().from('demo_bookings').insert(payload)
     if (error) throw error
+  },
+
+  // -- Campaigns -------------------------------------------------------------
+  async listCampaigns(): Promise<CampaignRow[]> {
+    const { data, error } = await g().from('campaigns').select('*').order('created_at', { ascending: false })
+    if (error) throw error
+    return (data ?? []) as unknown as CampaignRow[]
+  },
+
+  async getCampaign(id: string): Promise<CampaignRow | null> {
+    const { data, error } = await g().from('campaigns').select('*').eq('id', id).maybeSingle()
+    if (error) throw error
+    return data as unknown as CampaignRow | null
+  },
+
+  async saveCampaign(input: Partial<CampaignRow> & { name: string }, id?: string): Promise<string> {
+    const payload = clean({ ...input, filters: input.filters as unknown as Json }) as Partial<CampaignRow>
+    // Subject and message are required text columns: keep empty drafts as '' not null.
+    if ('email_subject' in input) payload.email_subject = input.email_subject ?? ''
+    if ('email_body' in input) payload.email_body = input.email_body ?? ''
+    if (id) {
+      const { error, count } = await g().from('campaigns').update(payload, { count: 'exact' }).eq('id', id)
+      if (error) throw error
+      if (!count) throw new Error('Only a draft can be edited. Move it back to draft first.')
+      return id
+    }
+    const { data, error } = await g().from('campaigns').insert({ ...payload, name: input.name, status: 'draft' }).select('id').single()
+    if (error) throw error
+    return data.id
+  },
+
+  async deleteCampaign(id: string): Promise<void> {
+    const { error, count } = await g().from('campaigns').delete({ count: 'exact' }).eq('id', id)
+    if (error) throw error
+    if (!count) throw new Error('Only a draft campaign can be deleted.')
+  },
+
+  async campaignAudience(filters: CampaignFilters, basis: CampaignRow['lawful_basis']): Promise<AudienceRow[]> {
+    const { data, error } = await g().rpc('campaign_audience', { p_filters: filters as unknown as Json, p_basis: basis })
+    if (error) throw error
+    return (data ?? []) as AudienceRow[]
+  },
+
+  async campaignAction(action: 'approve_campaign' | 'unapprove_campaign' | 'launch_campaign' | 'cancel_campaign', id: string): Promise<unknown> {
+    const { data, error } = await g().rpc(action, { p_campaign: id })
+    if (error) throw error
+    return data
+  },
+
+  async listCampaignMembers(campaignId: string): Promise<(CampaignMemberRow & { lead: { id: string; firm: { name: string } | null } | null })[]> {
+    const { data, error } = await g().from('campaign_members').select('*, lead:leads(id, firm:firms(name))').eq('campaign_id', campaignId).order('created_at')
+    if (error) throw error
+    return (data ?? []) as unknown as (CampaignMemberRow & { lead: { id: string; firm: { name: string } | null } | null })[]
+  },
+
+  /** Lead ids that have an inbound interaction logged since a time (replies). */
+  async repliedLeadIds(leadIds: string[], since: string): Promise<Set<string>> {
+    if (!leadIds.length) return new Set()
+    const { data, error } = await g().from('activities').select('lead_id').in('lead_id', leadIds).eq('direction', 'inbound').gte('occurred_at', since)
+    if (error) throw error
+    return new Set((data ?? []).map((r) => r.lead_id as string))
+  },
+
+  async emailEventCount(): Promise<number> {
+    const { count, error } = await g().from('email_events').select('id', { count: 'exact', head: true })
+    if (error) throw error
+    return count ?? 0
+  },
+
+  async getWhatsapp(): Promise<WhatsappConfig> {
+    const { data, error } = await g().from('settings').select('whatsapp').single()
+    if (error) throw error
+    return (data as unknown as { whatsapp: WhatsappConfig }).whatsapp
+  },
+
+  async saveWhatsapp(whatsapp: WhatsappConfig): Promise<void> {
+    const { error, count } = await g().from('settings').update({ whatsapp }, { count: 'exact' }).eq('id', true)
+    if (error) throw error
+    if (!count) throw new Error('Only a platform owner or administrator can change this.')
   },
 
   async getOutreach(): Promise<OutreachConfig> {

@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { format, formatDistanceToNow, isPast } from 'date-fns'
-import { ArrowLeft, Ban, Building2, CalendarClock, Check, Link2, Mail, Pencil, Phone, Plus, ShieldAlert, Trash2, Unlink, X, Search } from 'lucide-react'
+import { ArrowLeft, Ban, Building2, CalendarClock, Check, Link2, Mail, Pencil, Phone, Plus, ShieldAlert, Trash2, Unlink, X, Search, MessageCircle, Linkedin } from 'lucide-react'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
@@ -36,6 +36,7 @@ import { ALL_STAGES, CHANNEL_LABEL, INTEREST_LABEL, LOST_REASON_LABEL, PAIN_POIN
 import { ActivityComposer, ActivityTimeline } from '../components/activity-timeline'
 import { ContactFormDialog, FollowupFormDialog, LostReasonDialog } from '../components/record-dialogs'
 import { LeadAssistantCard } from '../components/assistant-ui'
+import { OutreachDialog, type OutreachChannel } from '../components/outreach-dialog'
 import { DEMO_STATUS, DemoDialog } from './demos-page'
 import type { DemoBookingRow } from '@/shared/types/growth.types'
 import { ChipsInput, Field, NONE, OwnerSelect, ScoreBreakdown, StageBadge } from '../components/growth-ui'
@@ -274,6 +275,7 @@ export function LeadDetailPage() {
   const { data: demos = [] } = useDemos(id)
   const [demoOpen, setDemoOpen] = React.useState(false)
   const [editingDemo, setEditingDemo] = React.useState<DemoBookingRow | null>(null)
+  const [outreach, setOutreach] = React.useState<OutreachChannel | null>(null)
   const [draftPrefill, setDraftPrefill] = React.useState<{ title: string; email_subject: string; email_body: string } | null>(null)
 
   if (isLoading) return <div className="space-y-4"><Skeleton className="h-10 w-72" /><Skeleton className="h-96" /></div>
@@ -403,6 +405,12 @@ export function LeadDetailPage() {
                     {contact.phone && <li className="flex items-center gap-2"><Phone className="h-4 w-4 text-muted-foreground" />{contact.phone}{contact.phone_verified && <Badge variant="success">verified</Badge>}</li>}
                   </ul>}
                   {!suppressed && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="outline" onClick={() => setOutreach('whatsapp')}><MessageCircle className="h-4 w-4" /> WhatsApp</Button>
+                      <Button size="sm" variant="outline" onClick={() => setOutreach('linkedin')}><Linkedin className="h-4 w-4" /> LinkedIn</Button>
+                    </div>
+                  )}
+                  {!suppressed && (
                     <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => { setDncReason(''); setDncOpen(true) }}>
                       <Ban className="h-4 w-4" /> Do not contact
                     </Button>
@@ -466,6 +474,16 @@ export function LeadDetailPage() {
         </div>
       </div>
 
+      {outreach && (
+        <OutreachDialog
+          open
+          onOpenChange={(o) => !o && setOutreach(null)}
+          channel={outreach}
+          leadId={lead.id}
+          firmId={lead.firm_id}
+          contact={contact ? { id: contact.id, full_name: contact.full_name, phone: contact.phone, linkedin_url: contact.linkedin_url } : null}
+        />
+      )}
       <DemoDialog open={demoOpen} onOpenChange={setDemoOpen} demo={editingDemo} leadId={lead.id} />
       <LostReasonDialog open={losing} onOpenChange={setLosing} onConfirm={confirmLost} loading={update.isPending} />
       <FollowupFormDialog open={followupOpen} onOpenChange={setFollowupOpen} leadId={lead.id} contactId={lead.primary_contact_id} followup={editingFollowup} defaultEmail={contact?.email ?? lead.firm?.public_email ?? null} prefill={editingFollowup ? null : draftPrefill} />

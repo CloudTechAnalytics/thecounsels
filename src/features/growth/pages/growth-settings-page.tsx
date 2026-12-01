@@ -24,6 +24,9 @@ import {
   useSaveAi,
   useWebchatConfig,
   useSaveWebchatConfig,
+  useWhatsapp,
+  useSaveWhatsapp,
+  useEmailEventCount,
   usePlatformPeople,
   useRemoveSuppression,
   useSaveScoring,
@@ -289,6 +292,50 @@ function AiCard({ canAdmin }: { canAdmin: boolean }) {
   )
 }
 
+function ChannelsCard({ canAdmin }: { canAdmin: boolean }) {
+  const { data: wa } = useWhatsapp()
+  const save = useSaveWhatsapp()
+  const { data: events = 0 } = useEmailEventCount()
+  const [num, setNum] = React.useState('')
+  React.useEffect(() => { if (wa) setNum(wa.business_number) }, [wa])
+  const webhook = `${import.meta.env.VITE_SUPABASE_URL ?? ''}/functions/v1/growth-email-events`
+  return (
+    <Card>
+      <CardHeader className="pb-3"><CardTitle className="text-base">Channels</CardTitle></CardHeader>
+      <CardContent className="space-y-5 text-sm">
+        <div className="space-y-2">
+          <p className="font-medium">Email delivery tracking {events > 0 ? <Badge variant="success" className="ml-1">connected · {events} events</Badge> : <Badge variant="muted" className="ml-1">not connected</Badge>}</p>
+          <p className="text-xs text-muted-foreground">
+            Lets the app see bounces and spam complaints (and block those addresses automatically) and mark campaign emails as delivered.
+            In the Resend dashboard: <b>Webhooks → Add endpoint</b>, paste the address below, tick email.delivered, email.bounced and email.complained, then give the signing secret to your developer to set as <code>RESEND_WEBHOOK_SECRET</code>.
+          </p>
+          <div className="flex gap-2">
+            <Input readOnly value={webhook} className="font-mono text-xs" />
+            <Button variant="outline" size="sm" onClick={() => navigator.clipboard.writeText(webhook).then(() => toast.success('Copied'))}>Copy</Button>
+          </div>
+        </div>
+        <div className="space-y-2">
+          <p className="font-medium">WhatsApp Business</p>
+          <p className="text-xs text-muted-foreground">
+            Today: the WhatsApp button on a lead opens a chat with your draft in your own WhatsApp Business app; you press send, then log it. Fully automatic WhatsApp (and the website chat answering on WhatsApp) needs the official WhatsApp Business Platform from Meta: a verified Meta Business account, the number moved onto the platform, approved message templates, and a per-conversation fee for messages you start.
+          </p>
+          <Field label="Your business number">
+            <div className="flex gap-2">
+              <Input disabled={!canAdmin} value={num} onChange={(e) => setNum(e.target.value)} />
+              {canAdmin && wa && num !== wa.business_number && (
+                <Button size="sm" loading={save.isPending} onClick={async () => {
+                  try { await save.mutateAsync({ ...wa, business_number: num.trim() }); toast.success('Saved') } catch (err) { toast.error('Could not save', { description: errorMessage(err) }) }
+                }}>Save</Button>
+              )}
+            </div>
+          </Field>
+          <p className="text-xs">Official API: <Badge variant={wa?.cloud_api_ready ? 'success' : 'muted'}>{wa?.cloud_api_ready ? 'connected' : 'not set up yet'}</Badge></p>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 function WebchatCard({ canAdmin }: { canAdmin: boolean }) {
   const { data } = useWebchatConfig()
   const save = useSaveWebchatConfig()
@@ -446,6 +493,7 @@ export function GrowthSettingsPage() {
         <ScoringCard canAdmin={canAdmin} />
         <div className="space-y-6">
           <WebchatCard canAdmin={canAdmin} />
+          <ChannelsCard canAdmin={canAdmin} />
           <OutreachCard canAdmin={canAdmin} />
           <AiCard canAdmin={canAdmin} />
           <SuppressionCard canAdmin={canAdmin} />

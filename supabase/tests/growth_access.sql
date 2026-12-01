@@ -63,7 +63,7 @@ begin
   select count(*) into n from growth.search_knowledge('price', 5);
   if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL F searches knowledge; '; end if;
 
-  select (select count(*) from growth.webchat_sessions) + (select count(*) from growth.webchat_messages) + (select count(*) from growth.demo_bookings) into n;
+  select (select count(*) from growth.webchat_sessions) + (select count(*) from growth.webchat_messages) + (select count(*) from growth.demo_bookings) + (select count(*) from growth.campaigns) + (select count(*) from growth.campaign_members) + (select count(*) from growth.email_events) into n;
   if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL F reads chats/demos; '; end if;
 
   -- ── A: platform admin, full workflow ────────────────────────────────────
@@ -209,6 +209,27 @@ begin
     fail := fail + 1; log := log || 'FAIL staff created a chat; ';
   exception when others then pass := pass + 1; end;
 
+  -- campaigns: approval gate, frozen once approved, privileged webhook functions
+  insert into growth.campaigns (name, email_subject, email_body, filters)
+  values ('ZZ gate test', 'Hi {firm}', 'Hello {first_name}', jsonb_build_object('lead_ids', jsonb_build_array(v_lead))) returning id into v_fu;
+  begin
+    perform growth.launch_campaign(v_fu);
+    fail := fail + 1; log := log || 'FAIL launched unapproved campaign; ';
+  exception when others then pass := pass + 1; end;
+  perform growth.approve_campaign(v_fu);
+  update growth.campaigns set email_body = 'changed after approval' where id = v_fu;
+  get diagnostics n = row_count;
+  if n = 0 then pass := pass + 1; else fail := fail + 1; log := log || 'FAIL edited approved campaign; '; end if;
+  perform growth.unapprove_campaign(v_fu);
+  begin
+    perform growth.record_email_event('x', 'email.bounced', 'y', 'z@z.zz', '{}');
+    fail := fail + 1; log := log || 'FAIL staff called record_email_event; ';
+  exception when insufficient_privilege then pass := pass + 1; end;
+  begin
+    perform growth.unsubscribe_email('z@z.zz', 'test');
+    fail := fail + 1; log := log || 'FAIL staff called unsubscribe_email; ';
+  exception when insufficient_privilege then pass := pass + 1; end;
+
   -- settings: weights must total 100
   begin
     update growth.settings set scoring = jsonb_set(scoring, '{weights,pain}', '50');
@@ -229,6 +250,10 @@ begin
     perform growth.clear_do_not_contact(v_contact);
     fail := fail + 1; log := log || 'FAIL S lifted DNC; ';
   exception when others then pass := pass + 1; end;
+  begin
+    perform growth.approve_campaign(v_fu);
+    fail := fail + 1; log := log || 'FAIL support approved a campaign; ';
+  exception when insufficient_privilege then pass := pass + 1; end;
 
   -- ── anon ────────────────────────────────────────────────────────────────
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);

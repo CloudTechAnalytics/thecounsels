@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { growthService } from '../services/growth.service'
+import type { CampaignFilters, CampaignRow, WhatsappConfig } from '@/shared/types/growth.types'
 import type { AiConfig, DemoBookingRow, GrowthFollowupRow, GrowthLeadRow, KnowledgeDocumentRow, OutreachConfig, ScoringConfig, WebchatConfig, WebchatSessionRow } from '@/shared/types/growth.types'
 import type { AssistantRequest, AssistantStatus } from '../services/growth.service'
 import type { ImportRow } from '../lib/csv'
@@ -34,6 +35,13 @@ export const growthKeys = {
   webchatMessages: (id: string) => ['growth', 'webchat-messages', id] as const,
   webchatConfig: ['growth', 'webchat-config'] as const,
   demos: (leadId?: string) => ['growth', 'demos', leadId ?? 'all'] as const,
+  campaigns: ['growth', 'campaigns'] as const,
+  campaign: (id: string) => ['growth', 'campaign', id] as const,
+  campaignMembers: (id: string) => ['growth', 'campaign-members', id] as const,
+  audience: (f: unknown, b: string) => ['growth', 'audience', f, b] as const,
+  replied: (id: string) => ['growth', 'campaign-replied', id] as const,
+  emailEvents: ['growth', 'email-events'] as const,
+  whatsapp: ['growth', 'whatsapp'] as const,
 }
 
 /** Every write can move counts on several screens — refresh the whole growth cache. */
@@ -235,6 +243,40 @@ export function useSaveDemo() {
     mutationFn: ({ input, id }: { input: Partial<DemoBookingRow> & { lead_id: string }; id?: string }) => growthService.saveDemo(input, id),
     onSuccess: invalidate,
   })
+}
+export const useCampaigns = () => useQuery({ queryKey: growthKeys.campaigns, queryFn: growthService.listCampaigns })
+export const useCampaign = (id: string | undefined) =>
+  useQuery({ queryKey: growthKeys.campaign(id ?? ''), enabled: Boolean(id), queryFn: () => growthService.getCampaign(id!) })
+export const useCampaignMembers = (id: string | undefined) =>
+  useQuery({ queryKey: growthKeys.campaignMembers(id ?? ''), enabled: Boolean(id), queryFn: () => growthService.listCampaignMembers(id!), refetchInterval: 60_000 })
+export const useCampaignAudience = (filters: CampaignFilters, basis: CampaignRow['lawful_basis'], enabled = true) =>
+  useQuery({ queryKey: growthKeys.audience(filters, basis), enabled, queryFn: () => growthService.campaignAudience(filters, basis) })
+export const useRepliedLeads = (campaignId: string, leadIds: string[], since: string | null) =>
+  useQuery({ queryKey: [...growthKeys.replied(campaignId), leadIds.length, since], enabled: Boolean(since && leadIds.length), queryFn: () => growthService.repliedLeadIds(leadIds, since!) })
+export function useSaveCampaign() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ input, id }: { input: Partial<CampaignRow> & { name: string }; id?: string }) => growthService.saveCampaign(input, id),
+    onSuccess: invalidate,
+  })
+}
+export function useDeleteCampaign() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (id: string) => growthService.deleteCampaign(id), onSuccess: invalidate })
+}
+export function useCampaignAction() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ action, id }: { action: 'approve_campaign' | 'unapprove_campaign' | 'launch_campaign' | 'cancel_campaign'; id: string }) =>
+      growthService.campaignAction(action, id),
+    onSuccess: invalidate,
+  })
+}
+export const useEmailEventCount = () => useQuery({ queryKey: growthKeys.emailEvents, queryFn: growthService.emailEventCount })
+export const useWhatsapp = () => useQuery({ queryKey: growthKeys.whatsapp, queryFn: growthService.getWhatsapp })
+export function useSaveWhatsapp() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (w: WhatsappConfig) => growthService.saveWhatsapp(w), onSuccess: invalidate })
 }
 export const useOutreach = () => useQuery({ queryKey: growthKeys.outreach, queryFn: growthService.getOutreach })
 export function useSaveOutreach() {

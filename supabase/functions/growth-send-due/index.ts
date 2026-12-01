@@ -19,6 +19,7 @@
 //          switch are in growth.settings.outreach, editable in Growth Settings.
 // ============================================================================
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.46.1'
+import { unsubscribeLinks } from '../_shared/unsubscribe.ts'
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -47,9 +48,17 @@ type Due = {
   email_body: string
   sender: string
   reply_to: string | null
+  campaign_id?: string | null
 }
 
-async function send(apiKey: string, d: Pick<Due, 'email_to' | 'email_subject' | 'email_body' | 'sender' | 'reply_to'>) {
+async function send(apiKey: string, d: Pick<Due, 'email_to' | 'email_subject' | 'email_body' | 'sender' | 'reply_to' | 'campaign_id'>) {
+  // Every automatic email gets a one-click unsubscribe header (Gmail/Yahoo
+  // bulk-sender rules); campaign emails also get a visible unsubscribe line.
+  const links = await unsubscribeLinks(d.email_to)
+  const body = d.campaign_id
+    ? `${d.email_body.trim()}\n\n--\nDon't want emails from The Counsel? Unsubscribe: ${links.page}`
+    : d.email_body
+  const listUnsub = [`<${links.oneClick}>`, d.reply_to ? `<mailto:${d.reply_to}?subject=unsubscribe>` : null].filter(Boolean).join(', ')
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
@@ -57,10 +66,10 @@ async function send(apiKey: string, d: Pick<Due, 'email_to' | 'email_subject' | 
       from: d.sender,
       to: [d.email_to],
       subject: d.email_subject,
-      text: d.email_body,
-      html: toHtml(d.email_body),
+      text: body,
+      html: toHtml(body),
       ...(d.reply_to ? { reply_to: [d.reply_to] } : {}),
-      headers: d.reply_to ? { 'List-Unsubscribe': `<mailto:${d.reply_to}?subject=STOP>` } : undefined,
+      headers: { 'List-Unsubscribe': listUnsub, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
     }),
   })
   const text = await res.text()
@@ -103,7 +112,7 @@ Deno.serve(async (req: Request) => {
     if (!ids.length) return json({ error: 'followup_ids is required for a preview' }, 400)
     const { data: s } = await g.from('settings').select('outreach').single()
     const o = (s?.outreach ?? {}) as { from?: string; reply_to?: string }
-    const { data: rows, error } = await g.from('followups').select('id, email_to, email_subject, email_body').in('id', ids)
+    const { data: rows, error } = await g.from('followups').select('id, email_to, email_subject, email_body, campaign_id').in('id', ids)
     if (error) return json({ error: error.message }, 500)
     const results = []
     for (const r of rows ?? []) {
@@ -113,6 +122,7 @@ Deno.serve(async (req: Request) => {
         email_body: r.email_body,
         sender: o.from ?? 'The Counsel <notifications@thecounsels.org>',
         reply_to: o.reply_to ?? null,
+        campaign_id: r.campaign_id,
       })
       results.push({ id: r.id, ...out })
     }

@@ -358,6 +358,61 @@ export type WebchatConfig = {
   allowed_origins: string[]
 }
 
+export type CampaignStatus = 'draft' | 'approved' | 'running' | 'completed' | 'cancelled'
+export type CampaignFilters = {
+  stages?: GrowthStage[]
+  sources?: GrowthSource[]
+  countries?: string[]
+  tags?: string[]
+  min_score?: number
+  include_closed?: boolean
+  recent_days?: number
+  lead_ids?: string[]
+}
+export type CampaignRow = {
+  id: string
+  name: string
+  status: CampaignStatus
+  email_subject: string
+  email_body: string
+  template_id: string | null
+  filters: CampaignFilters
+  lawful_basis: 'consent' | 'legitimate_interest'
+  start_at: string | null
+  spacing_minutes: number
+  owner_id: string | null
+  approved_by: string | null
+  approved_at: string | null
+  launched_at: string | null
+  completed_at: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+export type CampaignMemberRow = {
+  id: string
+  campaign_id: string
+  lead_id: string
+  contact_id: string | null
+  email: string
+  followup_id: string | null
+  status: 'scheduled' | 'sent' | 'delivered' | 'bounced' | 'complained' | 'skipped' | 'cancelled'
+  opened_at: string | null
+  error: string | null
+  created_at: string
+}
+export type AudienceRow = {
+  lead_id: string
+  firm_name: string
+  contact_id: string | null
+  contact_name: string | null
+  email: string | null
+  stage: GrowthStage
+  score: number
+  excluded_reason: string | null
+}
+export type WhatsappConfig = { business_number: string; cloud_api_ready: boolean }
+
 export type OutreachConfig = {
   auto_send_enabled: boolean
   from: string
@@ -371,6 +426,7 @@ export type GrowthSettingsRow = {
   outreach: OutreachConfig
   ai: AiConfig
   webchat: WebchatConfig
+  whatsapp: WhatsappConfig
   updated_at: string
   updated_by: string | null
 }
@@ -429,7 +485,7 @@ export type GrowthSchema = {
   Tables: {
     settings: {
       Row: GrowthSettingsRow
-      Insert: Writable<GrowthSettingsRow, 'scoring' | 'outreach' | 'ai' | 'webchat'>
+      Insert: Writable<GrowthSettingsRow, 'scoring' | 'outreach' | 'ai' | 'webchat' | 'whatsapp'>
       Update: Partial<GrowthSettingsRow>
       Relationships: []
     }
@@ -525,6 +581,26 @@ export type GrowthSchema = {
         { foreignKeyName: 'demo_bookings_lead_id_fkey'; columns: ['lead_id']; isOneToOne: false; referencedRelation: 'leads'; referencedColumns: ['id'] },
       ]
     }
+    campaigns: {
+      Row: CampaignRow
+      Insert: Writable<CampaignRow, 'name'>
+      Update: Partial<CampaignRow>
+      Relationships: []
+    }
+    campaign_members: {
+      Row: CampaignMemberRow
+      Insert: Writable<CampaignMemberRow, 'campaign_id' | 'lead_id' | 'email'>
+      Update: Partial<CampaignMemberRow>
+      Relationships: [
+        { foreignKeyName: 'campaign_members_lead_id_fkey'; columns: ['lead_id']; isOneToOne: false; referencedRelation: 'leads'; referencedColumns: ['id'] },
+      ]
+    }
+    email_events: {
+      Row: { id: string; provider: string; provider_event_id: string | null; provider_message_id: string | null; type: string; email: string | null; payload: Json; created_at: string }
+      Insert: { type: string }
+      Update: Partial<{ type: string }>
+      Relationships: []
+    }
     suppressions: {
       Row: GrowthSuppressionRow
       Insert: Writable<GrowthSuppressionRow, 'kind' | 'value'>
@@ -544,6 +620,11 @@ export type GrowthSchema = {
     clear_do_not_contact: { Args: { p_contact: string }; Returns: undefined }
     can_admin: { Args: Record<string, never>; Returns: boolean }
     has_access: { Args: Record<string, never>; Returns: boolean }
+    campaign_audience: { Args: { p_filters: Json; p_basis?: string }; Returns: AudienceRow[] }
+    approve_campaign: { Args: { p_campaign: string }; Returns: undefined }
+    unapprove_campaign: { Args: { p_campaign: string }; Returns: undefined }
+    launch_campaign: { Args: { p_campaign: string }; Returns: Json }
+    cancel_campaign: { Args: { p_campaign: string }; Returns: number }
     search_knowledge: {
       Args: { p_query: string; p_limit?: number; p_category?: string | null }
       Returns: { id: string; title: string; category: KnowledgeCategory; template_key: string | null; body: string; snippet: string; rank: number }[]
