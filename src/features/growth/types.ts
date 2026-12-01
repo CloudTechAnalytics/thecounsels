@@ -7,7 +7,7 @@ import type {
   GrowthSource,
 } from '@/shared/types/growth.types'
 
-export type LeadFirmRef = Pick<GrowthFirmRow, 'id' | 'name' | 'country' | 'city' | 'size_band' | 'domain' | 'organization_id' | 'firm_type'>
+export type LeadFirmRef = Pick<GrowthFirmRow, 'id' | 'name' | 'country' | 'city' | 'size_band' | 'domain' | 'organization_id' | 'firm_type' | 'public_email'>
 export type LeadContactRef = Pick<
   GrowthContactRow,
   'id' | 'full_name' | 'job_title' | 'email' | 'phone' | 'is_decision_maker' | 'email_verified' | 'phone_verified' | 'do_not_contact_at'

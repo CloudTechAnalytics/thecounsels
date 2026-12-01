@@ -313,12 +313,15 @@ export function FollowupFormDialog({
   leadId,
   contactId,
   followup,
+  defaultEmail,
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
   leadId: string
   contactId?: string | null
   followup?: GrowthFollowupRow | null
+  /** Pre-fills "To" when turning on automatic sending. */
+  defaultEmail?: string | null
 }) {
   const save = useSaveFollowup()
   const { data: people = [] } = usePlatformPeople()
@@ -330,7 +333,12 @@ export function FollowupFormDialog({
     owner_id: null as string | null,
     notes: '',
     template_key: null as string | null,
+    auto_send: false,
+    email_to: '',
+    email_subject: '',
+    email_body: '',
   })
+  const sent = Boolean(followup?.sent_at)
   React.useEffect(() => {
     if (!open) return
     const tomorrow = new Date()
@@ -346,10 +354,14 @@ export function FollowupFormDialog({
             owner_id: followup.owner_id,
             notes: followup.notes ?? '',
             template_key: followup.template_key,
+            auto_send: followup.auto_send,
+            email_to: followup.email_to ?? defaultEmail ?? '',
+            email_subject: followup.email_subject ?? '',
+            email_body: followup.email_body ?? '',
           }
-        : { title: '', channel: 'email', due_at: toLocalInput(tomorrow), priority: 'medium', owner_id: null, notes: '', template_key: null },
+        : { title: '', channel: 'email', due_at: toLocalInput(tomorrow), priority: 'medium', owner_id: null, notes: '', template_key: null, auto_send: false, email_to: defaultEmail ?? '', email_subject: '', email_body: '' },
     )
-  }, [open, followup])
+  }, [open, followup, defaultEmail])
 
   const applyTemplate = (key: string) => {
     const t = FOLLOWUP_TEMPLATES.find((x) => x.key === key)
@@ -363,10 +375,25 @@ export function FollowupFormDialog({
   const submit = async () => {
     if (!f.title.trim()) return toast.error('What needs to happen?')
     if (!f.due_at) return toast.error('Choose a due date')
+    const auto = f.auto_send && f.channel === 'email'
+    if (auto) {
+      if (!EMAIL_RE.test(f.email_to.trim())) return toast.error('Enter the address to send to')
+      if (!f.email_subject.trim()) return toast.error('Write a subject line')
+      if (!f.email_body.trim()) return toast.error('Write the message')
+    }
     try {
       await save.mutateAsync({
         id: followup?.id,
-        input: { ...f, lead_id: leadId, contact_id: followup?.contact_id ?? contactId ?? null, due_at: new Date(f.due_at).toISOString() },
+        input: {
+          ...f,
+          auto_send: auto,
+          email_to: auto ? f.email_to.trim() : f.email_to.trim() || null,
+          email_subject: f.email_subject.trim() || null,
+          email_body: f.email_body.trim() || null,
+          lead_id: leadId,
+          contact_id: followup?.contact_id ?? contactId ?? null,
+          due_at: new Date(f.due_at).toISOString(),
+        },
       })
       toast.success(followup ? 'Follow-up updated' : 'Follow-up scheduled')
       onOpenChange(false)
@@ -410,10 +437,35 @@ export function FollowupFormDialog({
           </Field>
           <Field label="Owner" hint={followup ? undefined : 'Defaults to the lead owner.'}><OwnerSelect value={f.owner_id} onChange={(v) => setF({ ...f, owner_id: v })} people={people} /></Field>
           <Field label="Notes" className="sm:col-span-2"><Textarea rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
+          {f.channel === 'email' && (
+            <div className="space-y-3 rounded-lg border bg-muted/20 p-3 sm:col-span-2">
+              {sent ? (
+                <p className="text-sm text-success">Sent automatically {format(new Date(followup!.sent_at!), 'd MMM, HH:mm')} to {followup!.email_to}.</p>
+              ) : (
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className={`${checkbox} mt-0.5`} checked={f.auto_send} onChange={(e) => setF({ ...f, auto_send: e.target.checked })} />
+                  <span>
+                    <span className="font-medium">Send this email automatically at the due time</span>
+                    <span className="block text-xs text-muted-foreground">Checked again against the do-not-contact list just before sending. Replies go to your inbox.</span>
+                  </span>
+                </label>
+              )}
+              {followup?.send_error && !sent && <p className="text-xs text-destructive">Last attempt failed: {followup.send_error}</p>}
+              {(f.auto_send || sent) && (
+                <div className="grid gap-3">
+                  <Field label="To"><Input disabled={sent} value={f.email_to} onChange={(e) => setF({ ...f, email_to: e.target.value })} placeholder="info@firm.com" /></Field>
+                  <Field label="Subject"><Input disabled={sent} value={f.email_subject} onChange={(e) => setF({ ...f, email_subject: e.target.value })} /></Field>
+                  <Field label="Message" hint="Plain text. Links become clickable. Include a way to opt out, e.g. 'reply STOP'.">
+                    <Textarea disabled={sent} rows={9} value={f.email_body} onChange={(e) => setF({ ...f, email_body: e.target.value })} />
+                  </Field>
+                </div>
+              )}
+            </div>
+          )}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={submit} loading={save.isPending}>{followup ? 'Save' : 'Schedule'}</Button>
+          <Button onClick={submit} loading={save.isPending}>{followup ? 'Save' : f.auto_send && f.channel === 'email' ? 'Schedule email' : 'Schedule'}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

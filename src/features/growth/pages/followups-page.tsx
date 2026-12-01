@@ -13,7 +13,7 @@ import { Skeleton } from '@/shared/components/ui/skeleton'
 import { toast } from '@/shared/components/ui/sonner'
 import { errorMessage } from '@/shared/lib/errors'
 import { cn } from '@/shared/lib/utils'
-import { useFollowups, usePlatformPeople, useSetFollowupStatus } from '../hooks/use-growth'
+import { useBulkFollowupStatus, useFollowups, usePlatformPeople, useSetFollowupStatus } from '../hooks/use-growth'
 import { CHANNEL_LABEL, PRIORITY_META } from '../lib/constants'
 import { Segmented, StageBadge, personName } from '../components/growth-ui'
 import { FollowupFormDialog } from '../components/record-dialogs'
@@ -26,6 +26,8 @@ export function FollowupsPage() {
   const { data: all = [], isLoading, error } = useFollowups()
   const { data: people = [] } = usePlatformPeople()
   const setStatus = useSetFollowupStatus()
+  const bulk = useBulkFollowupStatus()
+  const [selected, setSelected] = React.useState<Set<string>>(new Set())
   const [scope, setScope] = React.useState<'mine' | 'all'>('mine')
   const [editing, setEditing] = React.useState<FollowupWithRefs | null>(null)
   const peopleById = React.useMemo(() => new Map(people.map((p) => [p.id, p])), [people])
@@ -41,6 +43,19 @@ export function FollowupsPage() {
   const [tab, setTab] = React.useState<Tab | null>(null)
   const active = tab ?? defaultTab
   const rows = groups[active]
+  const pendingIds = rows.filter((f) => f.status === 'pending').map((f) => f.id)
+  const chosen = pendingIds.filter((id) => selected.has(id))
+  const allChosen = pendingIds.length > 0 && chosen.length === pendingIds.length
+  const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const markChosen = async (status: 'done' | 'skipped') => {
+    try {
+      await bulk.mutateAsync({ ids: chosen, status })
+      toast.success(`${chosen.length} follow-up${chosen.length === 1 ? '' : 's'} ${status === 'done' ? 'marked done' : 'skipped'}`)
+      setSelected(new Set())
+    } catch (err) {
+      toast.error('Could not update', { description: errorMessage(err) })
+    }
+  }
 
   const act = async (f: FollowupWithRefs, status: 'done' | 'skipped') => {
     try {
@@ -89,11 +104,29 @@ export function FollowupsPage() {
         </Card>
       ) : (
         <Card>
+          {pendingIds.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" className="h-4 w-4 accent-[hsl(var(--primary))]" checked={allChosen}
+                  onChange={() => setSelected(allChosen ? new Set() : new Set(pendingIds))} />
+                {chosen.length ? `${chosen.length} selected` : 'Select all'}
+              </label>
+              {chosen.length > 0 && (
+                <div className="flex gap-2">
+                  <Button size="sm" variant="ghost" loading={bulk.isPending} onClick={() => markChosen('skipped')}>Skip</Button>
+                  <Button size="sm" loading={bulk.isPending} onClick={() => markChosen('done')}><Check className="h-4 w-4" /> Mark {chosen.length} done</Button>
+                </div>
+              )}
+            </div>
+          )}
           <ul className="divide-y">
             {rows.map((f) => {
               const overdue = f.status === 'pending' && isPast(new Date(f.due_at))
               return (
                 <li key={f.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  {f.status === 'pending' && (
+                    <input type="checkbox" aria-label={`Select ${f.title}`} className="h-4 w-4 accent-[hsl(var(--primary))]" checked={selected.has(f.id)} onChange={() => toggle(f.id)} />
+                  )}
                   <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setEditing(f)}>
                     <p className={cn('text-sm font-medium', f.status !== 'pending' && 'text-muted-foreground line-through')}>{f.title}</p>
                     <p className="text-xs text-muted-foreground">
@@ -109,6 +142,8 @@ export function FollowupsPage() {
                     </Link>
                   )}
                   <div className="flex items-center gap-2">
+                    {f.auto_send && f.status === 'pending' && <Badge variant={f.send_error ? 'destructive' : 'default'} title={f.send_error ?? `Sends to ${f.email_to}`}>{f.send_error ? 'Send failed' : 'Auto-send'}</Badge>}
+                    {f.sent_at && <Badge variant="success">Sent automatically</Badge>}
                     {f.priority !== 'medium' && <Badge variant={PRIORITY_META[f.priority].variant}>{PRIORITY_META[f.priority].label}</Badge>}
                     <span className={cn('w-32 text-right text-sm tabular-nums', overdue ? 'font-medium text-destructive' : 'text-muted-foreground')}>
                       {format(new Date(f.status === 'pending' ? f.due_at : f.completed_at ?? f.updated_at), isToday(new Date(f.due_at)) ? "'Today' HH:mm" : 'EEE d MMM')}

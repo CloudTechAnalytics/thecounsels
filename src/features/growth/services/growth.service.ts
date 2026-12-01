@@ -17,6 +17,7 @@ import type {
   GrowthSuppressionKind,
   GrowthSuppressionRow,
   ImportResult,
+  OutreachConfig,
   ScoringConfig,
   UnlinkedSignup,
 } from '@/shared/types/growth.types'
@@ -34,7 +35,7 @@ import type {
 const g = () => supabase.schema('growth')
 
 const LEAD_SELECT =
-  '*, firm:firms(id, name, country, city, size_band, domain, organization_id, firm_type), contact:contacts!leads_primary_contact_id_fkey(id, full_name, job_title, email, phone, is_decision_maker, email_verified, phone_verified, do_not_contact_at)'
+  '*, firm:firms(id, name, country, city, size_band, domain, organization_id, firm_type, public_email), contact:contacts!leads_primary_contact_id_fkey(id, full_name, job_title, email, phone, is_decision_maker, email_verified, phone_verified, do_not_contact_at)'
 
 /** PostgREST caps a response at 1,000 rows — page through to get everything. */
 async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
@@ -344,6 +345,24 @@ export const growthService = {
     const { data, error } = await g().from('settings').select('scoring, updated_at').single()
     if (error) throw error
     return data as unknown as { scoring: ScoringConfig; updated_at: string }
+  },
+
+  async getOutreach(): Promise<OutreachConfig> {
+    const { data, error } = await g().from('settings').select('outreach').single()
+    if (error) throw error
+    return (data as unknown as { outreach: OutreachConfig }).outreach
+  },
+
+  async saveOutreach(outreach: OutreachConfig): Promise<void> {
+    const { error, count } = await g().from('settings').update({ outreach }, { count: 'exact' }).eq('id', true)
+    if (error) throw error
+    if (!count) throw new Error('Only a platform owner or administrator can change outreach settings.')
+  },
+
+  async setFollowupsStatus(ids: string[], status: GrowthFollowupRow['status']): Promise<void> {
+    if (!ids.length) return
+    const { error } = await g().from('followups').update({ status }).in('id', ids).eq('status', 'pending')
+    if (error) throw error
   },
 
   async saveScoring(scoring: ScoringConfig): Promise<void> {

@@ -157,6 +157,8 @@ function FollowupRow({ f, onEdit }: { f: FollowupWithRefs; onEdit: () => void })
         </p>
       </button>
       <div className="flex shrink-0 items-center gap-1">
+        {f.auto_send && f.status === 'pending' && <Badge variant={f.send_error ? 'destructive' : 'default'} title={f.send_error ?? `Sends to ${f.email_to}`}>{f.send_error ? 'Send failed' : 'Auto-send'}</Badge>}
+        {f.sent_at && <Badge variant="success">Sent</Badge>}
         {f.priority !== 'medium' && f.status === 'pending' && <Badge variant={PRIORITY_META[f.priority].variant}>{PRIORITY_META[f.priority].label}</Badge>}
         {f.status === 'pending' ? (
           <>
@@ -424,7 +426,7 @@ export function LeadDetailPage() {
       </div>
 
       <LostReasonDialog open={losing} onOpenChange={setLosing} onConfirm={confirmLost} loading={update.isPending} />
-      <FollowupFormDialog open={followupOpen} onOpenChange={setFollowupOpen} leadId={lead.id} contactId={lead.primary_contact_id} followup={editingFollowup} />
+      <FollowupFormDialog open={followupOpen} onOpenChange={setFollowupOpen} leadId={lead.id} contactId={lead.primary_contact_id} followup={editingFollowup} defaultEmail={contact?.email ?? lead.firm?.public_email ?? null} />
       <ContactFormDialog
         open={contactOpen}
         onOpenChange={setContactOpen}

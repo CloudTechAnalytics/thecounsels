@@ -11,11 +11,13 @@ import { Skeleton } from '@/shared/components/ui/skeleton'
 import { toast } from '@/shared/components/ui/sonner'
 import { errorMessage } from '@/shared/lib/errors'
 import { cn } from '@/shared/lib/utils'
-import type { GrowthSizeBand, GrowthSuppressionKind, ScoreItem, ScoringConfig } from '@/shared/types/growth.types'
+import type { GrowthSizeBand, GrowthSuppressionKind, OutreachConfig, ScoreItem, ScoringConfig } from '@/shared/types/growth.types'
 import {
   useAddSuppression,
   useGrowthCanAdmin,
   useImports,
+  useOutreach,
+  useSaveOutreach,
   usePlatformPeople,
   useRemoveSuppression,
   useSaveScoring,
@@ -220,6 +222,58 @@ function SuppressionCard({ canAdmin }: { canAdmin: boolean }) {
   )
 }
 
+function OutreachCard({ canAdmin }: { canAdmin: boolean }) {
+  const { data } = useOutreach()
+  const save = useSaveOutreach()
+  const [o, setO] = React.useState<OutreachConfig | null>(null)
+  React.useEffect(() => { if (data) setO(data) }, [data])
+  if (!o) return <Skeleton className="h-48" />
+  const dirty = JSON.stringify(o) !== JSON.stringify(data)
+  const submit = async (next: OutreachConfig, msg: string) => {
+    try {
+      await save.mutateAsync(next)
+      setO(next)
+      toast.success(msg)
+    } catch (err) {
+      toast.error('Could not save', { description: errorMessage(err) })
+    }
+  }
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">Automatic follow-up emails</CardTitle>
+        <p className="text-xs text-muted-foreground">Follow-ups marked "send automatically" go out at their due time (checked every 5 minutes), after a fresh do-not-contact check.</p>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className={cn('flex items-center justify-between rounded-lg border p-3', o.auto_send_enabled ? 'border-success/40 bg-success/5' : 'bg-muted/30')}>
+          <div>
+            <p className="text-sm font-medium">{o.auto_send_enabled ? 'Sending is ON' : 'Sending is OFF'}</p>
+            <p className="text-xs text-muted-foreground">{o.auto_send_enabled ? 'Due emails are being sent.' : 'Nothing is sent; scheduled emails wait.'}</p>
+          </div>
+          {canAdmin && (
+            <Button
+              variant={o.auto_send_enabled ? 'outline' : 'default'}
+              loading={save.isPending}
+              onClick={() => submit({ ...o, auto_send_enabled: !o.auto_send_enabled }, o.auto_send_enabled ? 'Automatic sending paused' : 'Automatic sending is on')}
+            >
+              {o.auto_send_enabled ? 'Pause sending' : 'Turn on'}
+            </Button>
+          )}
+        </div>
+        <Field label="Send as" hint="Must be an address on a domain verified with the email service (thecounsels.org)."><Input disabled={!canAdmin} value={o.from} onChange={(e) => setO({ ...o, from: e.target.value })} /></Field>
+        <Field label="Replies go to"><Input disabled={!canAdmin} value={o.reply_to} onChange={(e) => setO({ ...o, reply_to: e.target.value })} /></Field>
+        <Field label="Most emails per day"><Input disabled={!canAdmin} type="number" min={1} max={500} className="w-28" value={o.daily_cap} onChange={(e) => setO({ ...o, daily_cap: Math.max(1, Math.min(500, Number(e.target.value) || 1)) })} /></Field>
+        {canAdmin && dirty && (
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setO(data!)}>Discard</Button>
+            <Button loading={save.isPending} onClick={() => submit(o, 'Saved')}>Save</Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 function ImportsCard() {
   const { data = [], isLoading } = useImports()
   const { data: people = [] } = usePlatformPeople()
@@ -267,6 +321,7 @@ export function GrowthSettingsPage() {
       <div className="grid gap-6 xl:grid-cols-2">
         <ScoringCard canAdmin={canAdmin} />
         <div className="space-y-6">
+          <OutreachCard canAdmin={canAdmin} />
           <SuppressionCard canAdmin={canAdmin} />
           <ImportsCard />
         </div>

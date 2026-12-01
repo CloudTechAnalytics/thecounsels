@@ -191,6 +191,14 @@ export type GrowthFollowupRow = Audit & {
   template_key: string | null
   completed_at: string | null
   completed_by: string | null
+  auto_send: boolean
+  email_to: string | null
+  email_subject: string | null
+  email_body: string | null
+  sent_at: string | null
+  send_error: string | null
+  send_attempts: number
+  claimed_at: string | null
 }
 
 export type GrowthConsentRow = {
@@ -227,9 +235,17 @@ export type GrowthImportBatchRow = {
   undone_at: string | null
 }
 
+export type OutreachConfig = {
+  auto_send_enabled: boolean
+  from: string
+  reply_to: string
+  daily_cap: number
+}
+
 export type GrowthSettingsRow = {
   id: boolean
   scoring: ScoringConfig
+  outreach: OutreachConfig
   updated_at: string
   updated_by: string | null
 }
@@ -288,7 +304,7 @@ export type GrowthSchema = {
   Tables: {
     settings: {
       Row: GrowthSettingsRow
-      Insert: Writable<GrowthSettingsRow, 'scoring'>
+      Insert: Writable<GrowthSettingsRow, 'scoring' | 'outreach'>
       Update: Partial<GrowthSettingsRow>
       Relationships: []
     }

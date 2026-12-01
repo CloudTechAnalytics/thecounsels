@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { growthService } from '../services/growth.service'
-import type { GrowthFollowupRow, GrowthLeadRow, ScoringConfig } from '@/shared/types/growth.types'
+import type { GrowthFollowupRow, GrowthLeadRow, OutreachConfig, ScoringConfig } from '@/shared/types/growth.types'
 import type { ImportRow } from '../lib/csv'
 import type { LeadFormInput } from '../types'
 
@@ -23,6 +23,7 @@ export const growthKeys = {
   plans: ['growth', 'plans'] as const,
   people: ['growth', 'people'] as const,
   scoring: ['growth', 'scoring'] as const,
+  outreach: ['growth', 'outreach'] as const,
 }
 
 /** Every write can move counts on several screens — refresh the whole growth cache. */
@@ -167,6 +168,18 @@ export function useImportLeads() {
 export function useUndoImport() {
   const invalidate = useInvalidateGrowth()
   return useMutation({ mutationFn: (batchId: string) => growthService.undoImport(batchId), onSuccess: invalidate })
+}
+export const useOutreach = () => useQuery({ queryKey: growthKeys.outreach, queryFn: growthService.getOutreach })
+export function useSaveOutreach() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({ mutationFn: (o: OutreachConfig) => growthService.saveOutreach(o), onSuccess: invalidate })
+}
+export function useBulkFollowupStatus() {
+  const invalidate = useInvalidateGrowth()
+  return useMutation({
+    mutationFn: ({ ids, status }: { ids: string[]; status: GrowthFollowupRow['status'] }) => growthService.setFollowupsStatus(ids, status),
+    onSuccess: invalidate,
+  })
 }
 export function useSaveScoring() {
   const invalidate = useInvalidateGrowth()
